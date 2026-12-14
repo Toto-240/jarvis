@@ -26,7 +26,7 @@ from datetime import datetime
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.1"
+VERSION = "2.2"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_CONFIG = os.path.join(DOSSIER, "config.json")
 DOSSIER_RECUS = os.path.join(DOSSIER, "Transferts")
@@ -40,7 +40,7 @@ VERROU = threading.Lock()
 # ------------------------------------------------------------------ config
 def charger_config():
     cfg = {"cle": "", "port": 8765, "adresse_publique": "https://transfert.tom-paret.com",
-           "nom_pc": "PC", "dossier_cloud": ""}
+           "nom_pc": "PC", "dossier_cloud": "", "appareil_defaut": "iPhone Tom"}
     try:
         with open(FICHIER_CONFIG, encoding="utf-8") as f:
             cfg.update(json.load(f))
@@ -131,6 +131,13 @@ def ajouter_element(el):
                     pass
         idx["elements"] = idx["elements"][:NB_MAX_ELEMENTS]
         ecrire_index(idx)
+
+
+def liste_appareils(idx):
+    l = [CFG["nom_pc"]] + idx["appareils"]
+    if CFG.get("appareil_defaut") and CFG["appareil_defaut"] not in l:
+        l.insert(1, CFG["appareil_defaut"])
+    return l
 
 
 def pour_moi(el, appareil):
@@ -355,10 +362,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
         if chemin == "/api/list":
             idx = lire_index()
             els = [e for e in idx["elements"] if pour_moi(e, appareil)][:100]
-            return self.repondre_json({"elements": els,
-                                       "appareils": [CFG["nom_pc"]] + idx["appareils"]})
+            return self.repondre_json({"elements": els, "appareils": liste_appareils(idx)})
         if chemin == "/api/devices":
-            return self.repondre_json({"appareils": [CFG["nom_pc"]] + lire_index()["appareils"]})
+            return self.repondre_json({"appareils": liste_appareils(lire_index())})
         if chemin == "/api/latest":
             els = [e for e in lire_index()["elements"] if pour_moi(e, appareil)
                    and e.get("de") != appareil]
@@ -618,6 +624,7 @@ button.sec,select{background:#13284a;color:var(--t);border:1px solid var(--b)}
 </main><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s);
+window._p0=new URLSearchParams(location.search).get('pour');
 const MOI=(localStorage.getItem('te_moi')||(/iPhone|iPad|Android/.test(navigator.userAgent)?'Téléphone (web)':'__NOM_PC__'));
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
 function taille(o){return o>1048576?(o/1048576).toFixed(1)+' Mo':o>1024?Math.round(o/1024)+' Ko':o+' o'}
@@ -643,7 +650,7 @@ $('#texte').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.ctrlKey)envoyer
 async function charger(){
  const r=await fetch('/api/list');if(!r.ok){$('#liste').textContent='Erreur '+r.status;return}
  const d=await r.json();const sel=$('#pour'),v=sel.value;
- sel.innerHTML='<option value="tous">Tous les appareils</option>'+d.appareils.map(a=>`<option>${esc(a)}</option>`).join('');sel.value=v||'tous';
+ sel.innerHTML='<option value="tous">Tous les appareils</option>'+d.appareils.map(a=>`<option>${esc(a)}</option>`).join('');if(!window._init&&_p0&&[...sel.options].some(o=>o.value===_p0))sel.value=_p0;else sel.value=v||'tous';window._init=1;
  if(!d.elements.length){$('#liste').innerHTML='<p style="color:#94a3b8">Rien pour l\'instant.</p>';return}
  $('#liste').innerHTML=d.elements.map(e=>{const u='/api/file/'+e.id;
   const vis=e.type==='texte'?'<div class="ic">📝</div>':(e.mime||'').startsWith('image/')?`<img src="${u}" loading="lazy">`:'<div class="ic">'+((e.mime||'').includes('pdf')?'📕':'📄')+'</div>';

@@ -1,4 +1,4 @@
-TRANSFERT EXPRESS 2.1 — le serveur du PC pour Jarvis
+TRANSFERT EXPRESS 2.2 — le serveur du PC pour Jarvis
 ====================================================
 
 Ce petit serveur tourne sur ton PC. Jarvis (iPhone), la page web et les
@@ -54,6 +54,23 @@ $s.IconLocation="$env:SystemRoot\System32\imageres.dll,170"; $s.Save()
   - Lancer : double-clic sur « Transfert Express » sur le Bureau.
   - Arrêter : ferme la fenêtre (ou Ctrl+C dedans).
   - Revoir la clé : ouvre config.json avec le Bloc-notes.
+
+------------------------------------------------------------------
+4 bis) RACCOURCIS POUR ENVOYER DU PC VERS L'IPHONE
+------------------------------------------------------------------
+Colle dans PowerShell (ouvert dans le dossier Transfert Express) :
+
+$d=(Get-Location).Path
+$pw=py -c "import sys,os;print(os.path.join(sys.exec_prefix,'pythonw.exe'))"
+$w=New-Object -ComObject WScript.Shell
+$s=$w.CreateShortcut([Environment]::GetFolderPath("Desktop")+"\Transfert iPhone.lnk"); $s.TargetPath=$pw; $s.Arguments="`"$d\ouvrir_transfert.py`""; $s.WorkingDirectory=$d; $s.IconLocation="$env:SystemRoot\System32\imageres.dll,170"; $s.Save()
+$s=$w.CreateShortcut([Environment]::GetFolderPath("SendTo")+"\iPhone (Transfert).lnk"); $s.TargetPath=$pw; $s.Arguments="`"$d\envoyer_vers_iphone.py`""; $s.WorkingDirectory=$d; $s.IconLocation="$env:SystemRoot\System32\imageres.dll,170"; $s.Save()
+
+  - « Transfert iPhone » (Bureau) : lance le serveur s'il est éteint et ouvre
+    la page d'envoi, iPhone déjà choisi. Écris ou glisse tes PDF, c'est parti.
+  - Clic droit sur un ou plusieurs fichiers → Afficher d'autres options →
+    Envoyer vers → « iPhone (Transfert) » : envoyés direct, sans rien ouvrir.
+  - Le nom de l'iPhone visé se règle dans config.json : "appareil_defaut".
 
 ------------------------------------------------------------------
 5) DANS JARVIS (iPhone)
