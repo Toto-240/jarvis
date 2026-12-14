@@ -344,13 +344,14 @@ async function vueCinema() {
   const brancher = () => zone.querySelectorAll('.film').forEach(f => f.onclick = () => aller('#film/' + f.dataset.id));
   if (ONGLET_CINE === 'liste' || ONGLET_CINE === 'vus') {
     const cle = ONGLET_CINE === 'liste' ? 'cine_liste' : 'cine_vus';
+    if (ONGLET_CINE === 'liste') rafraichirListeCine(false).then(n => { if (n && ONGLET_CINE === 'liste') vueCinema(); });
     let films = await Stock.lire(cle, []);
     if (ONGLET_CINE === 'liste') films = films.slice().sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1);
     if (!films.length) { zone.innerHTML = `<div class="carte vide">${ONGLET_CINE === 'liste' ? 'Ta liste est vide.<br>Ajoute des films depuis « À l\'affiche » ou « Bientôt ».' : 'Aucun film vu pour l\'instant.'}</div>`; return; }
     const auj = aujourdhui();
     zone.innerHTML = `<div class="affiches">${films.map(f => carteFilm(f, ONGLET_CINE === 'vus'
       ? (f.note ? `<span class="pastille">${'★'.repeat(f.note)}</span>` : '')
-      : (f.date && f.date > auj ? `<span class="pastille">Sortie</span>` : `<span class="pastille" style="color:var(--ok)">Dispo</span>`))).join('')}</div>`;
+      : (f.reporte && f.date > auj ? `<span class="pastille" style="background:rgba(255,149,0,.9)">Reportée</span>` : f.date && f.date > auj ? `<span class="pastille">Sortie</span>` : `<span class="pastille" style="color:var(--ok)">Dispo</span>`))).join('')}</div>`;
     return brancher();
   }
   if (ONGLET_CINE === 'cherche') {
@@ -396,6 +397,9 @@ async function vueFilm(id) {
   const liste = await Stock.lire('cine_liste', []), vus = await Stock.lire('cine_vus', []);
   const dansListe = liste.some(x => x.id === f.id), vu = vus.find(x => x.id === f.id);
   const fiche = {id: f.id, titre: f.title, affiche: f.poster_path, date: dateSortie};
+  if (dansListe) { const x = liste.find(y => y.id === f.id);
+    if (x && (x.date !== dateSortie || x.affiche !== f.poster_path)) { if (x.date && x.date !== dateSortie) x.reporte = true;
+      Object.assign(x, fiche); await Stock.ecrire('cine_liste', liste); planifierNotifsCine(false); } }
   const duree = f.runtime ? `${Math.floor(f.runtime / 60)} h ${String(f.runtime % 60).padStart(2, '0')}` : '';
   $('#vue').innerHTML = `
     <div class="fond-film" style="background-image:url('${f.backdrop_path ? IMG + 'w780' + f.backdrop_path : ''}')"></div>
@@ -695,6 +699,31 @@ async function vueApps() {
   }
 }
 
+// Remet à jour les films de « Ma liste » (date de sortie FR, titre, affiche) depuis TMDB.
+// Au plus une fois toutes les 6 h ; renvoie le nombre de dates qui ont changé.
+async function rafraichirListeCine(forcer) {
+  const r = await reglages(); if (!r.tmdb) return 0;
+  const der = await Stock.lire('cine_maj', 0);
+  if (!forcer && Date.now() - der < 6 * 3600e3) return 0;
+  const liste = await Stock.lire('cine_liste', []); if (!liste.length) return 0;
+  let changes = 0;
+  for (const f of liste) {
+    try {
+      const d = await tmdb('/movie/' + f.id, {append_to_response: 'release_dates'});
+      const fr = (d.release_dates?.results || []).find(x => x.iso_3166_1 === 'FR');
+      const s = fr?.release_dates?.find(x => x.type === 3) || fr?.release_dates?.[0];
+      const date = s ? s.release_date.slice(0, 10) : (d.release_date || f.date);
+      if (date && date !== f.date) { f.ancienne_date = f.date; f.date = date; f.reporte = true; changes++; }
+      if (d.title) f.titre = d.title;
+      if (d.poster_path) f.affiche = d.poster_path;
+    } catch (e) { if (/Internet|Jeton/.test(e.message)) break; }
+  }
+  await Stock.ecrire('cine_liste', liste);
+  await Stock.ecrire('cine_maj', Date.now());
+  if (changes) planifierNotifsCine(false);
+  return changes;
+}
+
 // ------------------------------------------------------------------ NOTIFICATIONS (sorties ciné, sans serveur)
 async function planifierNotifsCine(demander) {
   if (!LocalNotifications) return;
@@ -791,6 +820,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   try { if (AppInfo) VERSION = (await AppInfo.getInfo()).version || VERSION; } catch (e) {}
   afficher();
   planifierNotifsCine(false);
+  rafraichirListeCine(false).then(n => { if (n) { toast(n > 1 ? n + ' dates de sortie ont changé' : 'Une date de sortie a changé');
+    if (!location.hash) afficher(); } });
   // toucher une notification de sortie ouvre la fiche du film
   try { LocalNotifications && LocalNotifications.addListener('localNotificationActionPerformed', a => {
     const f = a.notification && a.notification.extra && a.notification.extra.film; if (f) aller('#film/' + f); }); } catch (e) {}
