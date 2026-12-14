@@ -7,7 +7,12 @@ let VERSION = '1.1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const natif = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const plugin = nom => (natif && window.Capacitor.registerPlugin) ? window.Capacitor.registerPlugin(nom) : null;
+// d'abord le module tel que l'appli l'annonce (Capacitor.Plugins), comme Mon ECAM : registerPlugin peut échouer
+const plugin = nom => {
+  if (!natif) return null;
+  try { const p = window.Capacitor.Plugins && window.Capacitor.Plugins[nom]; if (p) return p; } catch (e) {}
+  try { return window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin(nom) : null; } catch (e) { return null; }
+};
 const Preferences = plugin('Preferences');
 const Filesystem = plugin('Filesystem');
 const Share = plugin('Share');
@@ -819,7 +824,14 @@ async function vueReglages() {
       <span>Sorties des films de ma liste<br><small class="note">La veille à 19 h et le jour J à 9 h</small></span>
       <input type="checkbox" id="notifs_cine" ${r.notifs_cine ? 'checked' : ''} style="width:24px;height:24px"></label></div>
     <button class="btn plein" id="sauver">Enregistrer</button>
+    <h2>Diagnostic</h2><div class="carte note" id="diag">…</div>
     <p class="source">Jarvis ${VERSION} · fait pour Tom<br>Données films : TMDB · disponibilités : JustWatch</p>`;
+  try {
+    const dispo = natif ? Object.keys(window.Capacitor.Plugins || {}) : [];
+    const voulus = ['App', 'Browser', 'InAppBrowser', 'Preferences', 'Filesystem', 'Share', 'AppLauncher', 'LocalNotifications'];
+    $('#diag').innerHTML = (natif ? '📱 Appli iPhone' : '🌐 Navigateur (pas l\'appli)') + '<br>'
+      + voulus.map(n => `${dispo.includes(n) ? '✅' : '❌'} ${n}`).join(' · ');
+  } catch (e) { $('#diag').textContent = 'Diagnostic impossible : ' + e.message; }
   const lire = () => { const o = {}; Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
     o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
   $('#sauver').onclick = async () => { await Stock.ecrire('reglages', lire()); planifierNotifsCine(true); toast('Enregistré ✓'); };
