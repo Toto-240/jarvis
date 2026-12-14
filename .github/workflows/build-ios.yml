@@ -62,6 +62,8 @@ jobs:
           plutil -replace NSPhotoLibraryUsageDescription -string "Jarvis envoie au PC les photos que tu choisis." "$PL"
           plutil -replace NSCameraUsageDescription -string "Jarvis peut prendre une photo pour l'envoyer au PC." "$PL"
           plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$PL"
+          # Wi-Fi de la maison : autoriser http://192.168.x.x (adresses locales uniquement)
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PL"
           plutil -lint "$PL"
 
       - name: Compiler (sans signature)
