@@ -1,13 +1,15 @@
 {
   "name": "jarvis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Jarvis — le hub iPhone de Tom (Transfert, Cinéma, Fichiers, ECAM)",
   "dependencies": {
+    "@capacitor/app": "latest",
     "@capacitor/app-launcher": "latest",
     "@capacitor/core": "latest",
     "@capacitor/filesystem": "latest",
     "@capacitor/ios": "latest",
+    "@capacitor/local-notifications": "latest",
     "@capacitor/preferences": "latest",
     "@capacitor/share": "latest"
   },

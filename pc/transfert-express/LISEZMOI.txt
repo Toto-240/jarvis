@@ -1,4 +1,4 @@
-TRANSFERT EXPRESS 2.0 — le serveur du PC pour Jarvis
+TRANSFERT EXPRESS 2.1 — le serveur du PC pour Jarvis
 ====================================================
 
 Ce petit serveur tourne sur ton PC. Jarvis (iPhone), la page web et les
@@ -64,6 +64,19 @@ Pour revoir la clé : ouvre config.json avec le Bloc-notes.
   - Nom de cet appareil : iPhone Tom
 → « Tester la connexion ». Un 2e iPhone ? Même réglage avec un autre nom :
 il apparaîtra dans « Vers … » pour lui envoyer directement.
+
+------------------------------------------------------------------
+6) LE CLOUD DU PC (Jarvis › Fichiers › Sur le PC)
+------------------------------------------------------------------
+Depuis l'iPhone, tu parcours un dossier du PC : ouvrir, copier sur l'iPhone,
+envoyer des fichiers, créer des dossiers.
+  - Par défaut : le dossier « Jarvis Cloud » à côté du script.
+  - Pour en choisir un autre (ex. tes cours) : ouvre config.json et mets
+    "dossier_cloud": "C:\\Users\\Tom PARET\\OneDrive - ecam.fr\\Recordings\\Documents"
+    (les \ sont doublés), puis relance le serveur.
+  - Jarvis ne voit QUE ce dossier et ses sous-dossiers, jamais le reste du PC.
+  - Une suppression depuis l'iPhone met l'élément dans « .Corbeille Jarvis »
+    (dossier caché) : rien n'est effacé pour de vrai.
 
 ------------------------------------------------------------------
 À SAVOIR

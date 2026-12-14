@@ -26,7 +26,7 @@ from datetime import datetime
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.0"
+VERSION = "2.1"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_CONFIG = os.path.join(DOSSIER, "config.json")
 DOSSIER_RECUS = os.path.join(DOSSIER, "Transferts")
@@ -40,7 +40,7 @@ VERROU = threading.Lock()
 # ------------------------------------------------------------------ config
 def charger_config():
     cfg = {"cle": "", "port": 8765, "adresse_publique": "https://transfert.tom-paret.com",
-           "nom_pc": "PC"}
+           "nom_pc": "PC", "dossier_cloud": ""}
     try:
         with open(FICHIER_CONFIG, encoding="utf-8") as f:
             cfg.update(json.load(f))
@@ -54,6 +54,36 @@ def charger_config():
 
 
 CFG = None
+CORBEILLE = ".Corbeille Jarvis"
+CACHES = {"desktop.ini", "thumbs.db", ".ds_store", CORBEILLE.lower()}
+
+
+def racine_cloud():
+    r = (CFG.get("dossier_cloud") or "").strip() or os.path.join(DOSSIER, "Jarvis Cloud")
+    r = os.path.realpath(os.path.expandvars(os.path.expanduser(r)))
+    os.makedirs(r, exist_ok=True)
+    return r
+
+
+def chemin_cloud(rel):
+    """Chemin réel dans le dossier cloud. Refuse tout ce qui sort du dossier (../ etc.)."""
+    racine = racine_cloud()
+    rel = (rel or "").replace("\\", "/").strip("/")
+    p = os.path.realpath(os.path.join(racine, *[x for x in rel.split("/") if x not in ("", ".")]))
+    if os.path.commonpath([racine, p]) != racine:
+        raise PermissionError("chemin interdit")
+    if CORBEILLE in p[len(racine):].split(os.sep):
+        raise PermissionError("chemin interdit")
+    return p
+
+
+def nom_libre(dossier, nom):
+    base, ext = os.path.splitext(nom)
+    cand, n = nom, 2
+    while os.path.exists(os.path.join(dossier, cand)):
+        cand = f"{base} ({n}){ext}"
+        n += 1
+    return cand
 
 
 def journal(ligne):
@@ -223,13 +253,17 @@ class Gestionnaire(BaseHTTPRequestHandler):
                       "application/json; charset=utf-8", code)
 
     def envoyer_fichier(self, el):
-        chemin = os.path.join(DOSSIER_RECUS, el["fichier"])
+        return self.envoyer_chemin(os.path.join(DOSSIER_RECUS, el["fichier"]), el["nom"],
+                                   el.get("mime"))
+
+    def envoyer_chemin(self, chemin, nom, mime=None):
         if not os.path.isfile(chemin):
             return self.repondre_json({"erreur": "fichier disparu"}, 404)
         taille = os.path.getsize(chemin)
-        nom_q = urllib.parse.quote(el["nom"])
+        nom_q = urllib.parse.quote(nom)
         self.send_response(200)
-        self.send_header("Content-Type", el.get("mime") or "application/octet-stream")
+        self.send_header("Content-Type", mime or mimetypes.guess_type(nom)[0]
+                         or "application/octet-stream")
         self.send_header("Content-Length", str(taille))
         self.send_header("Content-Disposition", f"inline; filename*=UTF-8''{nom_q}")
         self.send_header("X-Nom", nom_q)
@@ -331,6 +365,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if not els:
                 return self.repondre_json({"erreur": "rien reçu"}, 404)
             return self.envoyer_element(els[0])
+        if chemin.startswith("/api/cloud/"):
+            return self.cloud_get(chemin, (q.get("chemin") or [""])[0])
         m = re.match(r"^/api/(file|item)/([\w-]+)$", chemin)
         if m:
             for e in lire_index()["elements"]:
@@ -348,6 +384,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self.refuser()
+        if chemin.startswith("/api/cloud/"):
+            return self.cloud_post(chemin)
         if chemin != "/api/send":
             return self.repondre_json({"erreur": "page inconnue"}, 404)
 
@@ -400,7 +438,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
     def do_DELETE(self):
         if not self.autorise():
             return self.refuser()
-        m = re.match(r"^/api/item/([\w-]+)$", urllib.parse.urlsplit(self.path).path)
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == "/api/cloud/item":
+            q = urllib.parse.parse_qs(url.query)
+            return self.cloud_supprimer((q.get("chemin") or [""])[0])
+        m = re.match(r"^/api/item/([\w-]+)$", url.path)
         if not m:
             return self.repondre_json({"erreur": "page inconnue"}, 404)
         with VERROU:
@@ -418,6 +460,105 @@ class Gestionnaire(BaseHTTPRequestHandler):
             idx["elements"] = garde
             ecrire_index(idx)
         self.repondre_json({"ok": True})
+
+
+# ------------------------------------------------------------------ cloud (fichiers du PC)
+def _cloud_get(self, chemin, rel):
+    try:
+        p = chemin_cloud(rel)
+    except PermissionError:
+        return self.repondre_json({"erreur": "chemin interdit"}, 403)
+    if chemin == "/api/cloud/list":
+        if not os.path.isdir(p):
+            return self.repondre_json({"erreur": "dossier introuvable"}, 404)
+        dossiers, fichiers = [], []
+        try:
+            entrees = list(os.scandir(p))
+        except OSError as e:
+            return self.repondre_json({"erreur": f"accès impossible ({e.strerror})"}, 403)
+        for e in entrees:
+            if e.name.lower() in CACHES or e.name.startswith((".", "~$")):
+                continue
+            try:
+                st = e.stat()
+            except OSError:
+                continue
+            date = datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")
+            if e.is_dir():
+                dossiers.append({"nom": e.name, "date": date})
+            else:
+                fichiers.append({"nom": e.name, "taille": st.st_size, "date": date,
+                                 "mime": mimetypes.guess_type(e.name)[0] or ""})
+        dossiers.sort(key=lambda x: x["nom"].lower())
+        fichiers.sort(key=lambda x: x["date"], reverse=True)
+        rel_propre = os.path.relpath(p, racine_cloud()).replace(os.sep, "/")
+        return self.repondre_json({"chemin": "" if rel_propre == "." else rel_propre,
+                                   "racine": os.path.basename(racine_cloud()),
+                                   "dossiers": dossiers, "fichiers": fichiers})
+    if chemin == "/api/cloud/file":
+        return self.envoyer_chemin(p, os.path.basename(p))
+    return self.repondre_json({"erreur": "page inconnue"}, 404)
+
+
+def _cloud_post(self, chemin):
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+    try:
+        dossier = chemin_cloud((q.get("chemin") or [""])[0])
+    except PermissionError:
+        self.lire_corps_vers(open(os.devnull, "wb"))
+        return self.repondre_json({"erreur": "chemin interdit"}, 403)
+    if chemin == "/api/cloud/mkdir":
+        self.lire_corps_vers(open(os.devnull, "wb"))
+        nom = nom_sur((q.get("nom") or [""])[0])
+        os.makedirs(os.path.join(dossier, nom_libre(dossier, nom)), exist_ok=True)
+        return self.repondre_json({"ok": True})
+    if chemin == "/api/cloud/upload":
+        if not os.path.isdir(dossier):
+            return self.repondre_json({"erreur": "dossier introuvable"}, 404)
+        nom = nom_libre(dossier, nom_sur(urllib.parse.unquote(self.headers.get("X-Nom", "")))
+                        or "fichier")
+        tmp = os.path.join(dossier, f".{uuid.uuid4().hex[:8]}.part")
+        try:
+            with open(tmp, "wb") as f:
+                self.lire_corps_vers(f)
+            os.replace(tmp, os.path.join(dossier, nom))
+        except Exception as e:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return self.repondre_json({"erreur": f"envoi interrompu ({e})"}, 400)
+        journal(f"CLOUD   ajout {os.path.join(dossier, nom)}")
+        return self.repondre_json({"ok": True, "nom": nom})
+    self.lire_corps_vers(open(os.devnull, "wb"))
+    return self.repondre_json({"erreur": "page inconnue"}, 404)
+
+
+def _cloud_supprimer(self, rel):
+    """On ne supprime jamais vraiment : l'élément part dans la « .Corbeille Jarvis »."""
+    try:
+        p = chemin_cloud(rel)
+    except PermissionError:
+        return self.repondre_json({"erreur": "chemin interdit"}, 403)
+    if p == racine_cloud() or not os.path.exists(p):
+        return self.repondre_json({"erreur": "introuvable"}, 404)
+    corbeille = os.path.join(racine_cloud(), CORBEILLE)
+    os.makedirs(corbeille, exist_ok=True)
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetFileAttributesW(corbeille, 0x02)  # dossier caché
+        except Exception:
+            pass
+    dest = os.path.join(corbeille, nom_libre(corbeille, os.path.basename(p)))
+    os.replace(p, dest)
+    journal(f"CLOUD   corbeille {p}")
+    return self.repondre_json({"ok": True})
+
+
+Gestionnaire.cloud_get = _cloud_get
+Gestionnaire.cloud_post = _cloud_post
+Gestionnaire.cloud_supprimer = _cloud_supprimer
 
 
 # ------------------------------------------------------------------ pages
@@ -547,6 +688,7 @@ def main():
         print(f" De partout     : {CFG['adresse_publique']}")
         print(f" Lien magique   : {CFG['adresse_publique']}/?cle={CFG['cle']}")
         print(f" Clé (Jarvis)   : {CFG['cle']}")
+        print(f" Cloud (PC)     : {racine_cloud()}")
         print("=" * 64)
         print(" Ne partage ni la clé ni le lien magique. Ctrl+C pour arrêter.")
     journal(f"DÉMARRAGE port {port}")

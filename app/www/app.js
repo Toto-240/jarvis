@@ -1,7 +1,7 @@
 /* Jarvis — le hub de Tom. Mini-apps : Transfert, Cinéma, Fichiers, ECAM.
    Pour ajouter une mini-app : une entrée dans MINI_APPS + une fonction vue. */
 'use strict';
-const VERSION = '1.0';
+let VERSION = '1.1';
 
 // ------------------------------------------------------------------ outils
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,6 +12,8 @@ const Preferences = plugin('Preferences');
 const Filesystem = plugin('Filesystem');
 const Share = plugin('Share');
 const AppLauncher = plugin('AppLauncher');
+const LocalNotifications = plugin('LocalNotifications');
+const AppInfo = plugin('App');
 
 function toast(txt, err = false) {
   const t = $('#toast'); t.textContent = txt; t.className = 'vu' + (err ? ' err' : '');
@@ -44,7 +46,8 @@ const Stock = {
 };
 const REGLAGES_DEFAUT = {
   te_adresse: 'https://transfert.tom-paret.com', te_cle: '', te_appareil: 'iPhone Tom',
-  tmdb: '', ecam_app: '', ecam_web: 'https://toto-240.github.io/mon-ecam/'
+  tmdb: '', ecam_app: '', ecam_web: 'https://toto-240.github.io/mon-ecam/',
+  code_tunnel: '', depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
 };
 async function reglages() { return Object.assign({}, REGLAGES_DEFAUT, await Stock.lire('reglages', {})); }
 
@@ -54,6 +57,8 @@ const MINI_APPS = [
   {id: 'cinema', nom: 'Cinéma', desc: 'Sorties & ma liste', emo: '🎬', coul: '#4c1d95'},
   {id: 'fichiers', nom: 'Fichiers', desc: 'Mon mini cloud', emo: '🗂', coul: '#064e3b'},
   {id: 'ecam', nom: 'ECAM', desc: 'Ouvrir Mon ECAM', emo: '🎓', coul: '#7c2d12'},
+  {id: 'code', nom: 'Code', desc: 'VS Code sur iPhone', emo: '💻', coul: '#1e3a8a'},
+  {id: 'apps', nom: 'Mes apps', desc: 'IPA & mises à jour', emo: '📦', coul: '#831843'},
 ];
 let minuteur = null;
 function aller(h) { location.hash = h; }
@@ -65,12 +70,14 @@ async function afficher() {
   clearInterval(minuteur); minuteur = null;
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm,
-                fichiers: vueFichiers, ecam: vueEcam, reglages: vueReglages};
+                fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
+                code: vueCode, apps: vueApps};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#titre').className = accueil ? '' : 'petit';
   $('#titre').textContent = accueil ? 'JARVIS' : ({transfert: 'Transfert', cinema: 'Cinéma', film: 'Film',
-    fichiers: 'Fichiers', ecam: 'ECAM', reglages: 'Réglages'}[route] || 'Jarvis');
+    fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'ECAM', reglages: 'Réglages', code: 'Code',
+    apps: 'Mes apps'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
@@ -90,7 +97,6 @@ async function vueAccueil() {
         <span><b>${a.nom}</b><small>${a.desc}</small></span>
         <span class="badge" id="badge-${a.id}" hidden></span>
       </button>`).join('')}
-      <div class="tuile bientot"><span class="emo" style="background:#1e293b">✨</span><span><b>Bientôt</b><small>Prochaine mini-app</small></span></div>
     </div>
     <h2>Rappels</h2><div id="rappels"><div class="carte note">…</div></div>`;
   document.querySelectorAll('.tuile[data-id]').forEach(t => t.onclick = () => {
@@ -107,6 +113,11 @@ async function vueAccueil() {
   const auj = aujourdhui(), dans7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   const proches = liste.filter(f => f.date && f.date >= auj && f.date <= dans7);
   if (proches.length) { const b = $('#badge-cinema'); b.textContent = proches.length; b.hidden = false; }
+  try {
+    const maj = await verifierMiseAJour();
+    if (maj) { rappels.unshift(`🆕 <b>Jarvis ${esc(maj)}</b> est disponible. <a href="#apps" style="color:var(--accent2)">Voir Mes apps</a>`);
+      const b = $('#badge-apps'); b.textContent = '1'; b.hidden = false; }
+  } catch (e) {}
   proches.forEach(f => rappels.push(`🎬 <b>${esc(f.titre)}</b> sort ${f.date === auj ? 'aujourd\'hui' : 'le ' + dateFr(f.date)}`));
   $('#rappels').innerHTML = rappels.length
     ? rappels.map(r => `<div class="carte">${r}</div>`).join('')
@@ -279,7 +290,9 @@ async function tmdb(chemin, params = {}) {
   if (!r.tmdb) throw new Error('Ajoute ton jeton TMDB dans les Réglages');
   const u = new URL('https://api.themoviedb.org/3' + chemin);
   Object.entries(Object.assign({language: 'fr-FR'}, params)).forEach(([k, v]) => u.searchParams.set(k, v));
-  const rep = await fetch(u, {headers: {Authorization: 'Bearer ' + r.tmdb.trim(), accept: 'application/json'}});
+  let rep;
+  try { rep = await fetch(u, {headers: {Authorization: 'Bearer ' + r.tmdb.trim(), accept: 'application/json'}}); }
+  catch (e) { throw new Error('Pas de connexion Internet'); }
   if (rep.status === 401) throw new Error('Jeton TMDB refusé (Réglages)');
   if (!rep.ok) throw new Error('TMDB : erreur ' + rep.status);
   return rep.json();
@@ -376,14 +389,15 @@ async function vueFilm(id) {
   $('#b-liste').onclick = async () => {
     let l = await Stock.lire('cine_liste', []);
     l = dansListe ? l.filter(x => x.id !== f.id) : [fiche, ...l];
-    await Stock.ecrire('cine_liste', l); toast(dansListe ? 'Retiré de ta liste' : 'Ajouté à ta liste ✓'); vueFilm(id);
+    await Stock.ecrire('cine_liste', l); toast(dansListe ? 'Retiré de ta liste' : 'Ajouté à ta liste ✓');
+    planifierNotifsCine(!dansListe); vueFilm(id);
   };
   $('#b-vu').onclick = async () => {
     let v = await Stock.lire('cine_vus', []);
     if (vu) v = v.filter(x => x.id !== f.id);
     else { v = [Object.assign({}, fiche, {vu_le: aujourdhui(), note: 0}), ...v];
       await Stock.ecrire('cine_liste', (await Stock.lire('cine_liste', [])).filter(x => x.id !== f.id)); }
-    await Stock.ecrire('cine_vus', v); toast(vu ? 'Retiré des films vus' : 'Marqué comme vu ✓ Donne une note !'); vueFilm(id);
+    await Stock.ecrire('cine_vus', v); planifierNotifsCine(false); toast(vu ? 'Retiré des films vus' : 'Marqué comme vu ✓ Donne une note !'); vueFilm(id);
   };
   document.querySelectorAll('.etoiles button').forEach(b => b.onclick = async () => {
     const v = await Stock.lire('cine_vus', []); const x = v.find(y => y.id === f.id); if (!x) return;
@@ -394,23 +408,37 @@ async function vueFilm(id) {
   $('#b-seances').onclick = () => ouvrirLien('https://www.allocine.fr/rechercher/?q=' + encodeURIComponent(f.title));
 }
 
-// ------------------------------------------------------------------ FICHIERS (mini cloud sur l'iPhone)
+// ------------------------------------------------------------------ FICHIERS (mini cloud : iPhone + PC)
+function ongletsFichiers(actif) {
+  return `<div class="onglets"><button class="onglet${actif === 'iphone' ? ' actif' : ''}" onclick="aller('#fichiers')">📱 Sur l'iPhone</button>
+    <button class="onglet${actif === 'pc' ? ' actif' : ''}" onclick="aller('#pc')">🖥 Sur le PC</button></div>`;
+}
+function iconeFichier(nom, dossier) {
+  return dossier ? '📁' : /\.(jpe?g|png|heic|gif|webp)$/i.test(nom) ? '🖼' : /\.pdf$/i.test(nom) ? '📕'
+    : /\.(mp4|mov|m4v)$/i.test(nom) ? '🎞' : /\.(mp3|m4a|wav)$/i.test(nom) ? '🎵' : /\.(py|js|html|css|json|ipynb)$/i.test(nom) ? '🧩' : '📄';
+}
+async function partagerBlob(blob, nom) {
+  const data = await blobVersBase64(blob);
+  const res = await Filesystem.writeFile({path: 'partage/' + nom, data, directory: 'CACHE', recursive: true});
+  await Share.share({url: res.uri, title: nom});
+}
+
 async function vueFichiers(sous) {
   const dossier = sous ? decodeURIComponent(sous) : '';
-  if (!Filesystem) { $('#vue').innerHTML = '<div class="carte vide">Disponible dans l\'app sur l\'iPhone.</div>'; return; }
+  if (!Filesystem) { $('#vue').innerHTML = ongletsFichiers('iphone') + '<div class="carte vide">Disponible dans l\'app sur l\'iPhone.</div>'; return; }
   let entrees = [];
   try { entrees = (await Filesystem.readdir({path: dossier || '', directory: 'DOCUMENTS'})).files; } catch (e) {}
   entrees = entrees.filter(e => !e.name.startsWith('.')).sort((a, b) => (a.type === 'directory' ? 0 : 1) - (b.type === 'directory' ? 0 : 1) || a.name.localeCompare(b.name));
-  $('#vue').innerHTML = `
-    <div class="note" style="margin:0 4px 12px">Ces fichiers sont aussi dans l'app <b>Fichiers</b> › Sur mon iPhone › Jarvis.${dossier ? '<br>Dossier : ' + esc(dossier) : ''}</div>
+  $('#vue').innerHTML = ongletsFichiers('iphone') + `
+    <div class="note" style="margin:0 4px 12px">Aussi dans l'app <b>Fichiers</b> › Sur mon iPhone › Jarvis.${dossier ? '<br>📁 ' + esc(dossier) : ''}</div>
     <label class="btn plein" style="display:block;text-align:center;margin-bottom:12px">＋ Ajouter des fichiers<input id="aj" type="file" multiple hidden></label>
     <div class="carte" id="lf">${entrees.length ? entrees.map((e, i) => `
-      <div class="el"><div class="vign">${e.type === 'directory' ? '📁' : /\.(jpe?g|png|heic|gif|webp)$/i.test(e.name) ? '🖼' : /\.pdf$/i.test(e.name) ? '📕' : '📄'}</div>
+      <div class="el"><div class="vign">${iconeFichier(e.name, e.type === 'directory')}</div>
       <div class="info"><b>${esc(e.name)}</b><small>${e.type === 'directory' ? 'Dossier' : taille(e.size || 0) + (e.mtime ? ' · ' + quand(e.mtime) : '')}</small>
       <div class="act">${e.type === 'directory' ? `<button class="btn petit" data-i="${i}" data-a="ouvrir">Ouvrir</button>`
-        : `<button class="btn petit" data-i="${i}" data-a="partager">Ouvrir / Partager</button><button class="btn sec petit" data-i="${i}" data-a="pc">Envoyer au PC</button>`}
+        : `<button class="btn petit" data-i="${i}" data-a="partager">Ouvrir / Partager</button><button class="btn sec petit" data-i="${i}" data-a="pc">→ PC</button>`}
         <button class="btn sec petit" data-i="${i}" data-a="suppr">✕</button></div></div></div>`).join('')
-      : '<div class="vide">Aucun fichier.<br>Garde un fichier reçu dans Transfert, ou ajoute-en ici.</div>'}</div>`;
+      : '<div class="vide">Aucun fichier.<br>Garde un fichier reçu, ou ajoute-en ici.</div>'}</div>`;
   const chemin = n => (dossier ? dossier + '/' : '') + n;
   $('#aj').onchange = async ev => {
     for (const f of ev.target.files) await Filesystem.writeFile({path: chemin(f.name), data: await blobVersBase64(f), directory: 'DOCUMENTS', recursive: true});
@@ -422,7 +450,7 @@ async function vueFichiers(sous) {
       if (b.dataset.a === 'ouvrir') aller('#fichiers/' + encodeURIComponent(chemin(e.name)));
       else if (b.dataset.a === 'partager') { const u = await Filesystem.getUri({path: chemin(e.name), directory: 'DOCUMENTS'}); await Share.share({url: u.uri}); }
       else if (b.dataset.a === 'suppr') {
-        if (!confirm('Supprimer « ' + e.name + ' » ?')) return;
+        if (!confirm('Supprimer « ' + e.name + ' » de l\'iPhone ?')) return;
         e.type === 'directory' ? await Filesystem.rmdir({path: chemin(e.name), directory: 'DOCUMENTS', recursive: true})
           : await Filesystem.deleteFile({path: chemin(e.name), directory: 'DOCUMENTS'});
         vueFichiers(sous);
@@ -430,11 +458,198 @@ async function vueFichiers(sous) {
         b.disabled = true; b.textContent = 'Envoi…';
         const r = await Filesystem.readFile({path: chemin(e.name), directory: 'DOCUMENTS'});
         const bin = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
-        await envoyerBrut(new Blob([bin]), 'application/octet-stream', e.name);
-        toast('Envoyé au PC ✓'); b.disabled = false; b.textContent = 'Envoyer au PC';
+        await envoyerCloud(new Blob([bin]), e.name, '');
+        toast('Copié dans le cloud du PC ✓'); b.disabled = false; b.textContent = '→ PC';
       }
-    } catch (err) { if (!/cancel/i.test(err.message || '')) toast(err.message || 'Erreur', true); }
+    } catch (err) { if (!/cancel/i.test(err.message || '')) toast(err.message || 'Erreur', true); b.disabled = false; }
   });
+}
+
+function envoyerCloud(blob, nom, dossier, prog) {
+  return new Promise(async (ok, ko) => {
+    const c = await te();
+    if (blob.size > 100 * 1048576 && c.base.startsWith('https')) return ko(new Error('Plus de 100 Mo : passe par le Wi-Fi de la maison'));
+    const x = new XMLHttpRequest();
+    x.open('POST', c.base + '/api/cloud/upload?chemin=' + encodeURIComponent(dossier || ''));
+    x.setRequestHeader('X-Cle', c.cle);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.setRequestHeader('X-Nom', encodeURIComponent(nom));
+    if (prog) x.upload.onprogress = ev => { if (ev.lengthComputable) prog(ev.loaded / ev.total); };
+    x.onload = () => x.status === 200 ? ok() : ko(new Error(x.status === 401 ? 'Clé refusée' : 'Erreur ' + x.status));
+    x.onerror = () => ko(new Error('PC injoignable (allumé ? serveur lancé ?)'));
+    x.send(blob);
+  });
+}
+
+async function vuePC(sous) {
+  const dossier = sous ? decodeURIComponent(sous) : '';
+  $('#vue').innerHTML = ongletsFichiers('pc') + '<div class="vide">Connexion au PC…</div>';
+  let d;
+  try { d = await (await teFetch('/api/cloud/list?chemin=' + encodeURIComponent(dossier))).json(); }
+  catch (e) {
+    $('#vue').innerHTML = ongletsFichiers('pc') + `<div class="carte vide">${esc(e.message)}<br><br><button class="btn sec petit" onclick="aller('#reglages')">Vérifier les réglages</button></div>`;
+    return;
+  }
+  const parent = dossier.includes('/') ? dossier.slice(0, dossier.lastIndexOf('/')) : '';
+  const c = await te();
+  const elts = [...d.dossiers.map(x => Object.assign({dossier: true}, x)), ...d.fichiers];
+  $('#vue').innerHTML = ongletsFichiers('pc') + `
+    <div class="statut"><span class="point ok"></span>🖥 ${esc(d.racine)}${dossier ? ' / ' + esc(dossier) : ''}</div>
+    <div class="ligne" style="margin-bottom:12px">
+      ${dossier ? `<button class="btn sec petit" id="haut">⬆ Remonter</button>` : ''}
+      <label class="btn petit" style="flex:1;text-align:center">＋ Envoyer ici<input id="aj" type="file" multiple hidden></label>
+      <button class="btn sec petit" id="nd">📁 Nouveau dossier</button>
+    </div>
+    <div class="barre-prog" id="prog"><i></i></div>
+    <div class="carte" id="lf">${elts.length ? elts.map((e, i) => {
+      const url = `${c.base}/api/cloud/file?chemin=${encodeURIComponent((dossier ? dossier + '/' : '') + e.nom)}&cle=${encodeURIComponent(c.cle)}`;
+      const vign = !e.dossier && (e.mime || '').startsWith('image/') ? `<img class="vign" src="${url}" loading="lazy" alt="">` : `<div class="vign">${iconeFichier(e.nom, e.dossier)}</div>`;
+      return `<div class="el">${vign}<div class="info"><b>${esc(e.nom)}</b><small>${e.dossier ? 'Dossier' : taille(e.taille)} · ${quand(e.date)}</small>
+      <div class="act">${e.dossier ? `<button class="btn petit" data-i="${i}" data-a="ouvrir">Ouvrir</button>`
+        : `<button class="btn petit" data-i="${i}" data-a="partager">Ouvrir / Partager</button><button class="btn sec petit" data-i="${i}" data-a="garder">→ iPhone</button>`}
+        <button class="btn sec petit" data-i="${i}" data-a="suppr">✕</button></div></div></div>`;
+    }).join('') : '<div class="vide">Dossier vide.</div>'}</div>
+    <p class="note" style="margin:8px 4px">Les éléments supprimés vont dans la « .Corbeille Jarvis » du PC : rien n'est perdu.</p>`;
+  const chemin = n => (dossier ? dossier + '/' : '') + n;
+  if ($('#haut')) $('#haut').onclick = () => aller('#pc/' + encodeURIComponent(parent));
+  $('#nd').onclick = async () => {
+    const n = prompt('Nom du nouveau dossier'); if (!n || !n.trim()) return;
+    try { await teFetch(`/api/cloud/mkdir?chemin=${encodeURIComponent(dossier)}&nom=${encodeURIComponent(n.trim())}`, {method: 'POST'}); vuePC(sous); }
+    catch (e) { toast(e.message, true); }
+  };
+  $('#aj').onchange = async ev => {
+    const fs = [...ev.target.files]; const p = $('#prog'); p.style.display = 'block';
+    try { for (const f of fs) await envoyerCloud(f, f.name, dossier, r => p.firstElementChild.style.width = (r * 100) + '%');
+      toast('Envoyé sur le PC ✓'); } catch (e) { toast(e.message, true); }
+    vuePC(sous);
+  };
+  $('#lf').querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const e = elts[+b.dataset.i];
+    try {
+      if (b.dataset.a === 'ouvrir') return aller('#pc/' + encodeURIComponent(chemin(e.nom)));
+      if (b.dataset.a === 'suppr') {
+        if (!confirm('Mettre « ' + e.nom + ' » à la corbeille du PC ?')) return;
+        await teFetch('/api/cloud/item?chemin=' + encodeURIComponent(chemin(e.nom)), {method: 'DELETE'}); return vuePC(sous);
+      }
+      b.disabled = true; const t = b.textContent; b.textContent = 'Téléchargement…';
+      const blob = await (await teFetch('/api/cloud/file?chemin=' + encodeURIComponent(chemin(e.nom)), {timeout: 180000})).blob();
+      b.disabled = false; b.textContent = t;
+      if (!Filesystem) { const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = e.nom; l.click(); return; }
+      if (b.dataset.a === 'garder') {
+        await Filesystem.writeFile({path: 'Du PC/' + e.nom, data: await blobVersBase64(blob), directory: 'DOCUMENTS', recursive: true});
+        toast('Copié sur l\'iPhone (Fichiers › Jarvis › Du PC) ✓');
+      } else await partagerBlob(blob, e.nom);
+    } catch (err) { if (!/cancel/i.test(err.message || '')) toast(err.message || 'Erreur', true); b.disabled = false; }
+  });
+}
+
+// ------------------------------------------------------------------ CODE (VS Code sur l'iPhone via les tunnels de VS Code)
+async function vueCode() {
+  const r = await reglages();
+  const t = r.code_tunnel.trim();
+  $('#vue').innerHTML = `
+    <div class="carte">
+      <button class="btn plein" id="vsc" ${t ? '' : 'disabled'}>💻 Ouvrir VS Code de mon PC</button>
+      <p class="note" style="margin:10px 2px 0">${t ? `Tunnel : <b>${esc(t)}</b>. Connexion avec ton compte GitHub : personne d'autre ne peut entrer. Le PC doit être allumé.`
+        : 'Indique d\'abord le nom de ton tunnel dans les Réglages (étapes ci-dessous).'}</p>
+    </div>
+    <div class="carte">
+      <button class="btn sec plein" id="ghd" style="margin-bottom:8px">✏️ Modifier Jarvis dans github.dev</button>
+      <button class="btn sec plein" id="gh">🐙 Mes dépôts GitHub</button>
+      <p class="note" style="margin:10px 2px 0">github.dev marche même PC éteint : idéal pour une petite correction. Chaque modification de Jarvis fabrique une nouvelle IPA.</p>
+    </div>
+    <h2>Activer une fois sur le PC</h2>
+    <div class="carte note" style="line-height:1.6">
+      1. Ouvre <b>VS Code</b> sur le PC.<br>
+      2. En bas à gauche, clique sur l'icône <b>Comptes</b> (le bonhomme) → <b>Activer l'accès au tunnel distant</b> (Turn on Remote Tunnel Access).<br>
+      3. Choisis <b>Installer en tant que service</b> : il tournera même VS Code fermé, à chaque démarrage.<br>
+      4. Connecte-toi avec <b>GitHub</b> (Toto-240).<br>
+      5. Donne un nom à la machine (ex. <b>pc-tom</b>) et mets ce nom dans Jarvis › Réglages › Code.
+    </div>`;
+  if (t) $('#vsc').onclick = () => ouvrirLien('https://vscode.dev/tunnel/' + encodeURIComponent(t));
+  $('#ghd').onclick = () => ouvrirLien('https://github.dev/Toto-240/jarvis');
+  $('#gh').onclick = () => ouvrirLien('https://github.com/Toto-240?tab=repositories');
+}
+
+// ------------------------------------------------------------------ MES APPS (IPA publiées sur GitHub)
+function compareVersions(a, b) {
+  const pa = String(a).replace(/^v/, '').split('.').map(n => parseInt(n) || 0), pb = String(b).replace(/^v/, '').split('.').map(n => parseInt(n) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); }
+  return 0;
+}
+async function derniereIpa(depot) {
+  let r;
+  try { r = await fetch(`https://api.github.com/repos/${depot}/releases?per_page=10`, {headers: {Accept: 'application/vnd.github+json'}}); }
+  catch (e) { throw new Error('Pas de connexion Internet'); }
+  if (r.status === 404) throw new Error('Dépôt introuvable ou privé');
+  if (r.status === 403) throw new Error('GitHub : trop de vérifications, réessaie dans 1 h');
+  if (!r.ok) throw new Error('GitHub : erreur ' + r.status);
+  for (const rel of await r.json()) {
+    const a = (rel.assets || []).find(x => /\.ipa$/i.test(x.name));
+    if (a && !rel.draft) return {tag: rel.tag_name, nom: rel.name || rel.tag_name, date: rel.published_at, url: a.browser_download_url, taille: a.size, page: rel.html_url};
+  }
+  return null;
+}
+async function verifierMiseAJour(forcer) {
+  const cache = await Stock.lire('maj_cache', null);
+  let info = cache && !forcer && Date.now() - cache.t < 6 * 3600e3 ? cache.info : null;
+  if (!info) { info = await derniereIpa('Toto-240/jarvis'); await Stock.ecrire('maj_cache', {t: Date.now(), info}); }
+  if (!info) return null;
+  const v = info.tag.replace(/^v/, '');
+  return compareVersions(v, VERSION) > 0 ? v : null;
+}
+async function vueApps() {
+  const r = await reglages();
+  const depots = r.depots.split(/[,\s]+/).map(x => x.trim()).filter(x => /^[\w.-]+\/[\w.-]+$/.test(x));
+  $('#vue').innerHTML = `<div class="note" style="margin:0 4px 12px">Jarvis installé : <b>${esc(VERSION)}</b>. Les dépôts suivis se changent dans les Réglages.</div><div id="apps"></div>
+    <div class="carte note" style="line-height:1.55"><b>Installer une IPA</b><br>
+    • Avec <b>SideStore</b> : bouton « Installer avec SideStore » (installe et met à jour directement sur l'iPhone).<br>
+    • Avec <b>iloader / Sideloadly</b> : télécharge l'IPA sur le PC, puis installe-la depuis le PC.<br>
+    Compte Apple gratuit : 3 apps maximum en même temps, à rafraîchir tous les 7 jours.</div>`;
+  const zone = $('#apps');
+  for (const d of depots) {
+    const div = document.createElement('div'); div.className = 'carte'; div.innerHTML = `<b>${esc(d.split('/')[1])}</b><div class="note">Vérification…</div>`; zone.appendChild(div);
+    try {
+      const i = await derniereIpa(d);
+      if (!i) { div.innerHTML = `<b>${esc(d.split('/')[1])}</b><div class="note">Aucune IPA publiée pour l'instant.</div>`; continue; }
+      const estJarvis = /\/jarvis$/i.test(d);
+      const etat = estJarvis ? (compareVersions(i.tag, VERSION) > 0 ? `<span style="color:var(--alerte)">🆕 Mise à jour disponible</span>` : `<span style="color:var(--ok)">✓ À jour</span>`) : '';
+      div.innerHTML = `<div class="ligne" style="justify-content:space-between"><b style="font-size:17px">${esc(d.split('/')[1])}</b>${etat}</div>
+        <div class="meta">${esc(i.nom)} · ${new Date(i.date).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', year: 'numeric'})} · ${taille(i.taille)}</div>
+        <div class="ligne" style="margin-top:10px">
+          <button class="btn petit" data-u="${esc('sidestore://install?url=' + encodeURIComponent(i.url))}">Installer avec SideStore</button>
+          <button class="btn sec petit" data-u="${esc(i.url)}">Télécharger l'IPA</button>
+          <button class="btn sec petit" data-u="${esc(i.page)}">Notes</button></div>`;
+      div.querySelectorAll('[data-u]').forEach(b => b.onclick = () => ouvrirLien(b.dataset.u));
+    } catch (e) { div.innerHTML = `<b>${esc(d.split('/')[1])}</b><div class="note">${esc(e.message)}</div>`; }
+  }
+}
+
+// ------------------------------------------------------------------ NOTIFICATIONS (sorties ciné, sans serveur)
+async function planifierNotifsCine(demander) {
+  if (!LocalNotifications) return;
+  const r = await reglages();
+  try {
+    const pend = await LocalNotifications.getPending();
+    const nos = (pend.notifications || []).filter(n => n.extra && n.extra.cine);
+    if (nos.length) await LocalNotifications.cancel({notifications: nos.map(n => ({id: n.id}))});
+    if (!r.notifs_cine) return;
+    let perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted' && demander) perm = await LocalNotifications.requestPermissions();
+    if (perm.display !== 'granted') return;
+    const liste = await Stock.lire('cine_liste', []);
+    const maintenant = Date.now(), notifs = [];
+    for (const f of liste) {
+      if (!f.date) continue;
+      const jour = new Date(f.date + 'T09:00:00');
+      if (jour.getTime() > maintenant) notifs.push({id: 100000 + (f.id % 900000), title: '🎬 Sortie aujourd\'hui', body: `${f.titre} sort au cinéma aujourd'hui !`,
+        schedule: {at: jour, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
+      const veille = new Date(jour.getTime() - 864e5); veille.setHours(19, 0, 0, 0);
+      if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
+        schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
+    }
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 60)});
+  } catch (e) { console.warn('notifs', e); }
 }
 
 // ------------------------------------------------------------------ ECAM
@@ -473,10 +688,18 @@ async function vueReglages() {
     <h2>🎓 ECAM</h2><div class="carte">
       ${champ('ecam_app', 'Lien d\'ouverture de l\'app Mon ECAM (si elle en a un)', r.ecam_app, 'text', 'ex. monecam://')}
       ${champ('ecam_web', 'Sinon, adresse web', r.ecam_web, 'url')}</div>
+    <h2>💻 Code</h2><div class="carte">
+      ${champ('code_tunnel', 'Nom du tunnel VS Code de ton PC', r.code_tunnel, 'text', 'ex. pc-tom')}</div>
+    <h2>📦 Mes apps</h2><div class="carte">
+      ${champ('depots', 'Dépôts GitHub suivis (séparés par des virgules)', r.depots)}</div>
+    <h2>🔔 Notifications</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
+      <span>Sorties des films de ma liste<br><small class="note">La veille à 19 h et le jour J à 9 h</small></span>
+      <input type="checkbox" id="notifs_cine" ${r.notifs_cine ? 'checked' : ''} style="width:24px;height:24px"></label></div>
     <button class="btn plein" id="sauver">Enregistrer</button>
     <p class="source">Jarvis ${VERSION} · fait pour Tom<br>Données films : TMDB · disponibilités : JustWatch</p>`;
-  const lire = () => { const o = {}; Object.keys(REGLAGES_DEFAUT).forEach(k => o[k] = $('#' + k).value.trim()); return o; };
-  $('#sauver').onclick = async () => { await Stock.ecrire('reglages', lire()); toast('Enregistré ✓'); };
+  const lire = () => { const o = {}; Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
+    o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
+  $('#sauver').onclick = async () => { await Stock.ecrire('reglages', lire()); planifierNotifsCine(true); toast('Enregistré ✓'); };
   $('#t-te').onclick = async () => {
     await Stock.ecrire('reglages', lire());
     try { const d = await (await teFetch('/api/list?pour=x', {timeout: 8000})).json(); toast('Connecté ✓ (' + d.appareils.length + ' appareil(s) connu(s))'); }
@@ -490,4 +713,11 @@ async function vueReglages() {
 
 // ------------------------------------------------------------------ démarrage
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash) afficher(); });
-afficher();
+(async () => {
+  try { if (AppInfo) VERSION = (await AppInfo.getInfo()).version || VERSION; } catch (e) {}
+  afficher();
+  planifierNotifsCine(false);
+  // toucher une notification de sortie ouvre la fiche du film
+  try { LocalNotifications && LocalNotifications.addListener('localNotificationActionPerformed', a => {
+    const f = a.notification && a.notification.extra && a.notification.extra.film; if (f) aller('#film/' + f); }); } catch (e) {}
+})();

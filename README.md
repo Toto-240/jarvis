@@ -6,8 +6,12 @@ Le hub iPhone de Tom : **une seule app** qui regroupe plusieurs mini-apps.
 |---|---|
 | ⚡ Transfert | Envoyer textes, photos et fichiers entre l'iPhone, le PC et d'autres iPhones (sans AirDrop ni cloud) |
 | 🎬 Cinéma | À l'affiche, sorties à venir, ma liste « à voir », films vus avec note (données TMDB) |
-| 🗂 Fichiers | Mini cloud : fichiers gardés dans Jarvis, visibles dans l'app Fichiers de l'iPhone |
+| 🗂 Fichiers | Mini cloud : fichiers de l'iPhone (visibles dans l'app Fichiers) et d'un dossier du PC |
 | 🎓 ECAM | Raccourci qui ouvre Mon ECAM (app séparée) |
+| 💻 Code | VS Code du PC sur l'iPhone (tunnel VS Code) et github.dev |
+| 📦 Mes apps | Dernières IPA de mes dépôts, mises à jour, installation SideStore |
+
+Notifications locales (sans serveur) pour les sorties des films de ma liste.
 
 ## Récupérer l'app
 Chaque modification du dossier `app/` fabrique une nouvelle IPA (GitHub Actions, sans Mac) :
