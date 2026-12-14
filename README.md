@@ -8,6 +8,7 @@ Le hub iPhone de Tom : **une seule app** qui regroupe plusieurs mini-apps.
 | 🎬 Cinéma | À l'affiche, sorties à venir, ma liste « à voir », films vus avec note (données TMDB) |
 | 🗂 Fichiers | Mini cloud : fichiers de l'iPhone (visibles dans l'app Fichiers) et d'un dossier du PC |
 | 🎓 ECAM | Raccourci qui ouvre Mon ECAM (app séparée) |
+| 🌐 Mon site | tom-paret.com : portfolio, PyQuest, QG (ElecQuest, LinuxQuest), ouverts dans Jarvis |
 | 💻 Code | VS Code du PC sur l'iPhone (tunnel VS Code) et github.dev |
 | 📦 Mes apps | Dernières IPA de mes dépôts, mises à jour, installation SideStore |
 

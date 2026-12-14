@@ -14,6 +14,7 @@ const Share = plugin('Share');
 const AppLauncher = plugin('AppLauncher');
 const LocalNotifications = plugin('LocalNotifications');
 const AppInfo = plugin('App');
+const Browser = plugin('Browser');
 
 function toast(txt, err = false) {
   const t = $('#toast'); t.textContent = txt; t.className = 'vu' + (err ? ' err' : '');
@@ -62,6 +63,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'ecam', nom: 'Mon ECAM', desc: "Ouvrir l'appli", coul: '#ff9500',
    ico: SVG('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>')},
+  {id: 'site', nom: 'Mon site', desc: 'tom-paret.com', coul: '#34c759',
+   ico: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>')},
   {id: 'code', nom: 'Code', desc: "VS Code sur l'iPhone", coul: '#5856d6',
    ico: SVG('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>')},
   {id: 'apps', nom: 'Mes apps', desc: 'IPA et mises à jour', coul: '#af52de',
@@ -78,13 +81,13 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps};
+                code: vueCode, apps: vueApps, site: vueSite};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Cinéma', film: 'Film',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
@@ -600,6 +603,44 @@ async function vueCode() {
   $('#gh').onclick = () => ouvrirLien('https://github.com/Toto-240?tab=repositories');
 }
 
+// ------------------------------------------------------------------ MON SITE (tom-paret.com)
+const SITE = 'https://tom-paret.com';
+const PAGES_SITE = [
+  {groupe: 'Public', note: 'Ce que tout le monde voit.', pages: [
+    {nom: 'Portfolio', desc: 'Ma page d\'accueil', url: SITE + '/', coul: '#007aff', ico: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>'},
+    {nom: 'PyQuest', desc: 'S\'entraîner en Python', url: SITE + '/pyquest/', coul: '#ffcc00', ico: '<path d="M9 4C7 4 6 5 6 7v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3M15 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3"/>'}]},
+  {groupe: 'QG privé', note: 'Protégé par Cloudflare : connexion avec tom.paret@ecam.fr, valable 4 h.', pages: [
+    {nom: 'QG', desc: 'Toutes mes tuiles', url: SITE + '/admin/', coul: '#636366', ico: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'},
+    {nom: 'ElecQuest', desc: 'Réviser le DS de génie électrique', url: SITE + '/admin/elec/', coul: '#ff9500', ico: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'},
+    {nom: 'LinuxQuest', desc: 'S\'entraîner au shell Linux', url: SITE + '/admin/linux/', coul: '#30b0c7', ico: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>'}]},
+  {groupe: 'Gestion', note: '', pages: [
+    {nom: 'Cloudflare', desc: 'Mise en ligne, Access, tunnel', url: 'https://dash.cloudflare.com/', coul: '#f38020', ico: '<path d="M7 18h11a4 4 0 0 0 .5-8A6 6 0 0 0 7 9a4.5 4.5 0 0 0 0 9z"/>'},
+    {nom: 'Amen', desc: 'Nom de domaine (expire le 07/12/2027)', url: 'https://www.amen.fr/', coul: '#8e8e93', ico: '<path d="M4 7h16M4 12h16M4 17h10"/>'}]},
+];
+async function vueSite() {
+  $('#vue').innerHTML = `
+    <div class="carte" style="display:flex;align-items:center;gap:14px;padding:16px">
+      <span class="ico" style="width:56px;height:56px;border-radius:14px;background:#0b1020;display:flex;align-items:center;justify-content:center;flex:none;
+        font:800 20px/1 -apple-system,system-ui;color:#7df9ff;letter-spacing:.5px">TP<span style="color:#c084fc">_</span></span>
+      <div style="flex:1;min-width:0"><b style="font-size:20px">tom-paret.com</b>
+        <div class="statut" style="margin:4px 0 0"><span class="point" id="site-pt"></span><span id="site-etat">Vérification…</span></div></div>
+      <button class="btn petit" id="site-ouvrir">Ouvrir</button>
+    </div>
+    ${PAGES_SITE.map(g => `<h2>${esc(g.groupe)}</h2><div class="liste">${g.pages.map((p, i) => `
+      <button class="rangee" data-url="${esc(p.url)}"><span class="ico" style="background:${p.coul}">${SVG(p.ico)}</span>
+        <span class="txt"><span>${esc(p.nom)}<small>${esc(p.desc)}</small></span><i class="chevron"></i></span></button>`).join('')}</div>
+      ${g.note ? `<p class="note" style="margin:7px 16px 0">${esc(g.note)}</p>` : ''}`).join('')}
+    <p class="source">Les pages s'ouvrent dans Jarvis. Tes modifications du site se font toujours depuis le dossier Cloudfare du PC.</p>`;
+  $('#site-ouvrir').onclick = () => ouvrirLien(SITE + '/');
+  document.querySelectorAll('[data-url]').forEach(b => b.onclick = () => ouvrirLien(b.dataset.url));
+  try {
+    const ctrl = new AbortController(); setTimeout(() => ctrl.abort(), 7000);
+    const t0 = performance.now();
+    await fetch(SITE + '/robots.txt', {mode: 'no-cors', cache: 'no-store', signal: ctrl.signal});
+    $('#site-pt').className = 'point ok'; $('#site-etat').textContent = `En ligne · ${Math.round(performance.now() - t0)} ms`;
+  } catch (e) { $('#site-pt').className = 'point ko'; $('#site-etat').textContent = 'Injoignable (pas d\'Internet ?)'; }
+}
+
 // ------------------------------------------------------------------ MES APPS (IPA publiées sur GitHub)
 function compareVersions(a, b) {
   const pa = String(a).replace(/^v/, '').split('.').map(n => parseInt(n) || 0), pb = String(b).replace(/^v/, '').split('.').map(n => parseInt(n) || 0);
@@ -649,7 +690,7 @@ async function vueApps() {
           <button class="btn petit" data-u="${esc('sidestore://install?url=' + encodeURIComponent(i.url))}">Installer avec SideStore</button>
           <button class="btn sec petit" data-u="${esc(i.url)}">Télécharger l'IPA</button>
           <button class="btn sec petit" data-u="${esc(i.page)}">Notes</button></div>`;
-      div.querySelectorAll('[data-u]').forEach(b => b.onclick = () => ouvrirLien(b.dataset.u));
+      div.querySelectorAll('[data-u]').forEach(b => b.onclick = () => ouvrirLien(b.dataset.u, /\.ipa$|^sidestore:/.test(b.dataset.u)));
     } catch (e) { div.innerHTML = `<b>${esc(d.split('/')[1])}</b><div class="note">${esc(e.message)}</div>`; }
   }
 }
@@ -682,7 +723,9 @@ async function planifierNotifsCine(demander) {
 }
 
 // ------------------------------------------------------------------ ECAM
-async function ouvrirLien(url) {
+async function ouvrirLien(url, dehors) {
+  try { if (Browser && !dehors && /^https:\/\//.test(url) && !/youtube\.com|github\.com\/.*\/releases\/download/.test(url)) {
+    await Browser.open({url, presentationStyle: 'fullscreen', toolbarColor: '#000000'}); return; } } catch (e) {}
   try { if (AppLauncher) { await AppLauncher.openUrl({url}); return; } } catch (e) {}
   window.open(url, '_blank');
 }

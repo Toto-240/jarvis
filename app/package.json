@@ -6,6 +6,7 @@
   "dependencies": {
     "@capacitor/app": "latest",
     "@capacitor/app-launcher": "latest",
+    "@capacitor/browser": "latest",
     "@capacitor/core": "latest",
     "@capacitor/filesystem": "latest",
     "@capacitor/ios": "latest",
