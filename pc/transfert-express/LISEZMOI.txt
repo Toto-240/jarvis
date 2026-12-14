@@ -41,19 +41,19 @@ d. Test : sur l'iPhone en 4G, ouvre https://transfert.tom-paret.com
    → une page demande la clé. C'est normal : sans clé, personne n'entre.
 
 ------------------------------------------------------------------
-4) DÉMARRAGE AUTOMATIQUE AVEC WINDOWS (sans fenêtre)
+4) UN RACCOURCI POUR LANCER / ARRÊTER TOI-MÊME
 ------------------------------------------------------------------
 Ferme la fenêtre du test, puis colle dans PowerShell (ouvert dans le dossier) :
 
 $d=(Get-Location).Path
-$pw=py -c "import sys,os;print(os.path.join(sys.exec_prefix,'pythonw.exe'))"
-$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath("Startup")+"\Transfert Express.lnk")
-$s.TargetPath=$pw; $s.Arguments="`"$d\transfert_express.py`""; $s.WorkingDirectory=$d; $s.Save()
-Start-Process $pw -ArgumentList "`"$d\transfert_express.py`"" -WorkingDirectory $d
+$py=py -c "import sys,os;print(os.path.join(sys.exec_prefix,'python.exe'))"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath("Desktop")+"\Transfert Express.lnk")
+$s.TargetPath=$py; $s.Arguments="`"$d\transfert_express.py`""; $s.WorkingDirectory=$d
+$s.IconLocation="$env:SystemRoot\System32\imageres.dll,170"; $s.Save()
 
-Il démarre maintenant, et à chaque allumage du PC.
-Pour l'arrêter : Gestionnaire des tâches → « pythonw » → Fin de tâche.
-Pour revoir la clé : ouvre config.json avec le Bloc-notes.
+  - Lancer : double-clic sur « Transfert Express » sur le Bureau.
+  - Arrêter : ferme la fenêtre (ou Ctrl+C dedans).
+  - Revoir la clé : ouvre config.json avec le Bloc-notes.
 
 ------------------------------------------------------------------
 5) DANS JARVIS (iPhone)
