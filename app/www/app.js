@@ -15,6 +15,7 @@ const AppLauncher = plugin('AppLauncher');
 const LocalNotifications = plugin('LocalNotifications');
 const AppInfo = plugin('App');
 const Browser = plugin('Browser');
+const InAppBrowser = plugin('InAppBrowser');
 
 function toast(txt, err = false) {
   const t = $('#toast'); t.textContent = txt; t.className = 'vu' + (err ? ' err' : '');
@@ -48,7 +49,7 @@ const Stock = {
 const REGLAGES_DEFAUT = {
   te_adresse: 'https://transfert.tom-paret.com', te_cle: '', te_appareil: 'iPhone Tom',
   tmdb: '', ecam_app: 'monecam://', ecam_web: 'https://toto-240.github.io/mon-ecam/',
-  code_tunnel: '', depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
+  code_tunnel: '', code_plein_ecran: true, depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
 };
 async function reglages() { return Object.assign({}, REGLAGES_DEFAUT, await Stock.lire('reglages', {})); }
 
@@ -580,6 +581,21 @@ async function vuePC(sous) {
 }
 
 // ------------------------------------------------------------------ CODE (VS Code sur l'iPhone via les tunnels de VS Code)
+// Ouvre une page en plein écran DANS Jarvis : pas de barre d'adresse, pas de Safari, juste « Jarvis » pour revenir.
+async function ouvrirPleinEcran(url) {
+  if (!InAppBrowser) return ouvrirLien(url);
+  try {
+    await InAppBrowser.openInWebView({url, options: {
+      showURL: false, showToolbar: true, closeButtonText: '‹ Jarvis', toolbarPosition: 0 /* haut */,
+      showNavigationButtons: false, leftToRight: false, clearCache: false, clearSessionCache: false,
+      mediaPlaybackRequiresUserAction: false, customWebViewUserAgent: null,
+      android: {allowZoom: false, hardwareBack: true, pauseMedia: true, isIsolated: false},
+      iOS: {allowOverScroll: false, enableViewportScale: false, allowInLineMediaPlayback: true,
+            surpressIncrementalRendering: false, viewStyle: 2 /* plein écran */, animationEffect: 2,
+            allowsBackForwardNavigationGestures: true}}});
+  } catch (e) { toast('Ouverture plein écran impossible : ouverture classique', true); ouvrirLien(url); }
+}
+
 async function vueCode() {
   const r = await reglages();
   const t = r.code_tunnel.trim();
@@ -602,8 +618,9 @@ async function vueCode() {
       4. Connecte-toi avec <b>GitHub</b> (Toto-240).<br>
       5. Donne un nom à la machine (ex. <b>pc-tom</b>) et mets ce nom dans Jarvis › Réglages › Code.
     </div>`;
-  if (t) $('#vsc').onclick = () => ouvrirLien('https://vscode.dev/tunnel/' + encodeURIComponent(t));
-  $('#ghd').onclick = () => ouvrirLien('https://github.dev/Toto-240/jarvis');
+  const ouvrir = u => r.code_plein_ecran ? ouvrirPleinEcran(u) : ouvrirLien(u);
+  if (t) $('#vsc').onclick = () => ouvrir('https://vscode.dev/tunnel/' + encodeURIComponent(t));
+  $('#ghd').onclick = () => ouvrir('https://github.dev/Toto-240/jarvis');
   $('#gh').onclick = () => ouvrirLien('https://github.com/Toto-240?tab=repositories');
 }
 
@@ -792,7 +809,10 @@ async function vueReglages() {
       ${champ('ecam_app', 'Lien d\'ouverture de l\'app Mon ECAM (si elle en a un)', r.ecam_app, 'text', 'ex. monecam://')}
       ${champ('ecam_web', 'Sinon, adresse web', r.ecam_web, 'url')}</div>
     <h2>💻 Code</h2><div class="carte">
-      ${champ('code_tunnel', 'Nom du tunnel VS Code de ton PC', r.code_tunnel, 'text', 'ex. pc-tom')}</div>
+      ${champ('code_tunnel', 'Nom du tunnel VS Code de ton PC', r.code_tunnel, 'text', 'ex. pc-tom')}
+      <label class="ligne" style="justify-content:space-between;margin-top:12px">
+        <span>Ouvrir en plein écran dans Jarvis<br><small class="note">Sinon : fenêtre Safari intégrée</small></span>
+        <input type="checkbox" id="code_plein_ecran" ${r.code_plein_ecran ? 'checked' : ''} style="width:24px;height:24px"></label></div>
     <h2>📦 Mes apps</h2><div class="carte">
       ${champ('depots', 'Dépôts GitHub suivis (séparés par des virgules)', r.depots)}</div>
     <h2>🔔 Notifications</h2><div class="carte"><label class="ligne" style="justify-content:space-between">

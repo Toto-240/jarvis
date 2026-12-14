@@ -9,6 +9,7 @@
     "@capacitor/browser": "latest",
     "@capacitor/core": "latest",
     "@capacitor/filesystem": "latest",
+    "@capacitor/inappbrowser": "latest",
     "@capacitor/ios": "latest",
     "@capacitor/local-notifications": "latest",
     "@capacitor/preferences": "latest",
