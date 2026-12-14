@@ -1,0 +1,102 @@
+name: Fabriquer l'IPA Jarvis
+
+# À chaque modification de l'app (dossier app/), GitHub fabrique une nouvelle IPA
+# non signée et la publie dans les Releases. iloader / SideStore la signent à l'installation.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/build-ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ios
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    env:
+      VERSION: "1.0.${{ github.run_number }}"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer Capacitor
+        run: |
+          npm install --no-audit --no-fund
+          npx cap --version
+          npm ls --depth=0 || true
+
+      - name: Créer le projet iOS
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Icône, nom et autorisations
+        run: |
+          set -e
+          # Icône : une seule image 1024x1024 (Xcode génère les autres tailles)
+          ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          rm -f "$ICONSET"/*.png
+          cp resources/icon-1024.png "$ICONSET/AppIcon-1024.png"
+          cat > "$ICONSET/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          JSON
+          PL=ios/App/App/Info.plist
+          plutil -replace CFBundleDisplayName -string "Jarvis" "$PL"
+          # Mini cloud : les fichiers de Jarvis apparaissent dans l'app Fichiers
+          plutil -replace UIFileSharingEnabled -bool YES "$PL"
+          plutil -replace LSSupportsOpeningDocumentsInPlace -bool YES "$PL"
+          # Textes demandés par iOS (photos, appareil photo)
+          plutil -replace NSPhotoLibraryAddUsageDescription -string "Jarvis enregistre dans Photos les images que tu reçois." "$PL"
+          plutil -replace NSPhotoLibraryUsageDescription -string "Jarvis envoie au PC les photos que tu choisis." "$PL"
+          plutil -replace NSCameraUsageDescription -string "Jarvis peut prendre une photo pour l'envoyer au PC." "$PL"
+          plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$PL"
+          plutil -lint "$PL"
+
+      - name: Compiler (sans signature)
+        run: |
+          set -o pipefail
+          cd ios/App
+          if [ -d App.xcworkspace ]; then CIBLE="-workspace App.xcworkspace"; else CIBLE="-project App.xcodeproj"; fi
+          echo "Cible : $CIBLE"
+          xcodebuild $CIBLE -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+
+      - name: Fabriquer Jarvis.ipa
+        run: |
+          set -e
+          APP=$(find ios/App/build/Build/Products -maxdepth 2 -name "App.app" -type d | head -1)
+          test -n "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Jarvis.ipa Payload
+          ls -lh Jarvis.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-${{ env.VERSION }}
+          path: app/Jarvis.ipa
+
+      - name: Publier dans les Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" Jarvis.ipa \
+            --title "Jarvis $VERSION" \
+            --notes "IPA de Jarvis $VERSION. À installer avec iloader (ou SideStore) : télécharge Jarvis.ipa ci-dessous." \
+            --latest

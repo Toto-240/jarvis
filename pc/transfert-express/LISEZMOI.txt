@@ -1,0 +1,80 @@
+TRANSFERT EXPRESS 2.0 — le serveur du PC pour Jarvis
+====================================================
+
+Ce petit serveur tourne sur ton PC. Jarvis (iPhone), la page web et les
+Raccourcis lui envoient textes, photos et fichiers, et il les redistribue.
+Rien ne passe par un cloud : tout est rangé dans le dossier Transferts.
+
+------------------------------------------------------------------
+1) OÙ LE METTRE
+------------------------------------------------------------------
+Crée le dossier :   C:\Users\Tom PARET\Transfert Express
+et mets-y transfert_express.py (et ce LISEZMOI).
+
+  - PAS dans le dossier Cloudfare (il est publié sur Internet).
+  - PAS dans OneDrive (sinon tous tes transferts partent sur OneDrive ECAM).
+
+------------------------------------------------------------------
+2) PREMIER TEST (Wi-Fi de la maison)
+------------------------------------------------------------------
+Dans le dossier : clic droit → « Ouvrir dans le Terminal », puis :
+
+    py transfert_express.py
+
+La fenêtre affiche les adresses et TA CLÉ. Garde-la ouverte.
+  - Sur le PC : ouvre http://localhost:8765
+  - Sur l'iPhone (même Wi-Fi) : ouvre l'adresse « Wi-Fi maison » affichée.
+Si Windows demande d'autoriser Python sur le réseau : coche « Réseaux privés ».
+
+------------------------------------------------------------------
+3) DE PARTOUT (4G, ECAM…) : LE TUNNEL CLOUDFLARE (une seule fois)
+------------------------------------------------------------------
+a. PowerShell :   winget install --id Cloudflare.cloudflared
+b. dash.cloudflare.com → Networking → Tunnels → Create a tunnel
+   - type Cloudflared, nom : transfert-pc, système : Windows
+   - copie la commande « cloudflared.exe service install … »
+   - colle-la dans PowerShell OUVERT EN ADMINISTRATEUR
+c. Dans le tunnel → Routes (Public hostname) → Add :
+   - sous-domaine : transfert   domaine : tom-paret.com
+   - service : HTTP   adresse : localhost:8765
+d. Test : sur l'iPhone en 4G, ouvre https://transfert.tom-paret.com
+   → une page demande la clé. C'est normal : sans clé, personne n'entre.
+
+------------------------------------------------------------------
+4) DÉMARRAGE AUTOMATIQUE AVEC WINDOWS (sans fenêtre)
+------------------------------------------------------------------
+Ferme la fenêtre du test, puis colle dans PowerShell (ouvert dans le dossier) :
+
+$d=(Get-Location).Path
+$pw=py -c "import sys,os;print(os.path.join(sys.exec_prefix,'pythonw.exe'))"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath("Startup")+"\Transfert Express.lnk")
+$s.TargetPath=$pw; $s.Arguments="`"$d\transfert_express.py`""; $s.WorkingDirectory=$d; $s.Save()
+Start-Process $pw -ArgumentList "`"$d\transfert_express.py`"" -WorkingDirectory $d
+
+Il démarre maintenant, et à chaque allumage du PC.
+Pour l'arrêter : Gestionnaire des tâches → « pythonw » → Fin de tâche.
+Pour revoir la clé : ouvre config.json avec le Bloc-notes.
+
+------------------------------------------------------------------
+5) DANS JARVIS (iPhone)
+------------------------------------------------------------------
+⚙ Réglages → Transfert :
+  - Adresse du PC : https://transfert.tom-paret.com
+  - Clé secrète : celle de config.json
+  - Nom de cet appareil : iPhone Tom
+→ « Tester la connexion ». Un 2e iPhone ? Même réglage avec un autre nom :
+il apparaîtra dans « Vers … » pour lui envoyer directement.
+
+------------------------------------------------------------------
+À SAVOIR
+------------------------------------------------------------------
+- Le PC doit être allumé (pas en veille) pour que ça marche.
+- Par Internet : 100 Mo maximum par fichier (limite Cloudflare gratuite).
+  À la maison avec l'adresse Wi-Fi : pas de limite.
+- Un texte envoyé « Vers le PC » est copié direct dans le presse-papiers du PC.
+- Les 300 derniers éléments sont gardés ; les plus vieux sont supprimés.
+- Clé volée ? Ouvre config.json, efface la valeur de "cle" (laisse ""),
+  relance : une nouvelle clé est créée. Remets-la dans Jarvis.
+- Journal (reçus + tentatives refusées) : Transferts\journal.txt
+- Raccourcis iPhone (optionnels) : POST /api/send avec l'en-tête X-Cle,
+  GET /api/latest?pour=iPhone%20Tom pour récupérer le dernier élément.

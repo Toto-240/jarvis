@@ -1,0 +1,7 @@
+node_modules/
+app/ios/
+app/package-lock.json
+*.ipa
+__pycache__/
+pc/transfert-express/config.json
+pc/transfert-express/Transferts/

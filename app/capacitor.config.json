@@ -1,0 +1,11 @@
+{
+  "appId": "com.tomparet.jarvis",
+  "appName": "Jarvis",
+  "webDir": "www",
+  "backgroundColor": "#040914",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#040914",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
