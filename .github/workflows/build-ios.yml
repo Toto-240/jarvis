@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # les Mac arm64 de GitHub sont souvent saturés
     timeout-minutes: 40
     defaults:
       run:
