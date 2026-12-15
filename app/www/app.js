@@ -350,13 +350,20 @@ const IMG = 'https://image.tmdb.org/t/p/';
 let ONGLET_CINE = 'seances';
 async function tmdb(chemin, params = {}) {
   const r = await reglages();
-  if (!r.tmdb) throw new Error('Ajoute ton jeton TMDB dans les Réglages');
+  // nettoie le jeton : espaces, retours à la ligne, caractères invisibles, guillemets, « Bearer » collé avec
+  const jeton = String(r.tmdb || '').replace(/^\s*bearer\s+/i, '').replace(/[\s\u200B-\u200D\u2060\uFEFF"'«»]/g, '');
+  if (!jeton) throw new Error('Ajoute ton jeton TMDB dans les Réglages');
   const u = new URL('https://api.themoviedb.org/3' + chemin);
   Object.entries(Object.assign({language: 'fr-FR'}, params)).forEach(([k, v]) => u.searchParams.set(k, v));
+  const cleCourte = /^[0-9a-f]{32}$/i.test(jeton);          // « Clé d'API » (32 caractères) : marche aussi
+  if (cleCourte) u.searchParams.set('api_key', jeton);
   let rep;
-  try { rep = await fetch(u, {headers: {Authorization: 'Bearer ' + r.tmdb.trim(), accept: 'application/json'}}); }
+  try { rep = await fetch(u, {headers: cleCourte ? {accept: 'application/json'} : {Authorization: 'Bearer ' + jeton, accept: 'application/json'}}); }
   catch (e) { throw new Error('Pas de connexion Internet'); }
-  if (rep.status === 401) throw new Error('Jeton TMDB refusé (Réglages)');
+  if (rep.status === 401) {
+    let msg = ''; try { msg = (await rep.json()).status_message || ''; } catch (e) {}
+    throw new Error(`Jeton TMDB refusé (${jeton.length} caractères, commence par « ${jeton.slice(0, 3)} »). ${msg}`.trim());
+  }
   if (!rep.ok) throw new Error('TMDB : erreur ' + rep.status);
   return rep.json();
 }
