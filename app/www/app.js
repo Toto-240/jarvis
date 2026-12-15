@@ -54,7 +54,7 @@ const Stock = {
 const REGLAGES_DEFAUT = {
   te_adresse: 'https://transfert.tom-paret.com', te_cle: '', te_appareil: 'iPhone Tom',
   tmdb: '', ecam_app: 'monecam://', ecam_web: 'https://toto-240.github.io/mon-ecam/',
-  code_tunnel: '', code_plein_ecran: true, depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
+  code_tunnel: '', depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
 };
 async function reglages() { return Object.assign({}, REGLAGES_DEFAUT, await Stock.lire('reglages', {})); }
 
@@ -831,8 +831,8 @@ async function vueReglages() {
     $('#diag').innerHTML = (natif ? '📱 Appli iPhone' : '🌐 Navigateur (pas l\'appli)') + '<br>'
       + voulus.map(n => `${dispo.includes(n) ? '✅' : '❌'} ${n}`).join(' · ');
   } catch (e) { $('#diag').textContent = 'Diagnostic impossible : ' + e.message; }
-  const lire = () => { const o = {}; Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
-    o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
+  const lire = () => { const o = Object.assign({}, r); Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
+    if (el) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
   $('#sauver').onclick = async () => { await Stock.ecrire('reglages', lire()); planifierNotifsCine(true); toast('Enregistré ✓'); };
   $('#t-te').onclick = async () => {
     await Stock.ecrire('reglages', lire());
