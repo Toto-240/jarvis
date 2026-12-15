@@ -1,4 +1,4 @@
-/* Jarvis — le hub de Tom. Mini-apps : Transfert, Cinéma, Fichiers, ECAM.
+/* Jarvis — le hub de Tom. Mini-apps : Transfert, Mon cinéma, Fichiers, ECAM.
    Pour ajouter une mini-app : une entrée dans MINI_APPS + une fonction vue. */
 'use strict';
 let VERSION = '1.1';
@@ -53,7 +53,7 @@ const Stock = {
 };
 const REGLAGES_DEFAUT = {
   te_adresse: 'https://transfert.tom-paret.com', te_cle: '', te_appareil: 'iPhone Tom',
-  tmdb: '', ecam_app: 'monecam://', ecam_web: 'https://toto-240.github.io/mon-ecam/',
+  tmdb: '', gh_cine: '', ecam_app: 'monecam://', ecam_web: 'https://toto-240.github.io/mon-ecam/',
   code_tunnel: '', depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
 };
 async function reglages() { return Object.assign({}, REGLAGES_DEFAUT, await Stock.lire('reglages', {})); }
@@ -63,7 +63,7 @@ const SVG = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" st
 const MINI_APPS = [
   {id: 'transfert', nom: 'Transfert', desc: "Entre l'iPhone et le PC", coul: '#007aff',
    ico: SVG('<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>')},
-  {id: 'cinema', nom: 'Cinéma', desc: 'Sorties et ma liste', coul: '#ff2d55',
+  {id: 'cinema', nom: 'Mon cinéma', desc: 'Séances Pathé Lyon et CGR Brignais', coul: '#ff2d55',
    ico: SVG('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
@@ -85,13 +85,13 @@ $('#btn-reglages').onclick = () => aller('#reglages');
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
   const [route, arg] = location.hash.replace('#', '').split('/');
-  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm,
+  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
                 code: vueCode, apps: vueApps, site: vueSite};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
-  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Cinéma', film: 'Film',
+  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
@@ -111,8 +111,8 @@ async function vueAccueil() {
     <div class="widgets">
       <button class="widget" id="w-te"><div class="w-tete" style="color:#007aff">${petiteIco(MINI_APPS[0], '#007aff')} Transfert</div>
         <div class="gros" id="w-te-n">–</div><div class="petit-txt" id="w-te-t">Connexion au PC…</div></button>
-      <button class="widget" id="w-cine"><div class="w-tete" style="color:#ff2d55">${petiteIco(MINI_APPS[1], '#ff2d55')} Cinéma</div>
-        <div class="gros" style="font-size:30px">🍿</div><div class="petit-txt">Ta liste est vide.<br>Découvre les sorties</div></button>
+      <button class="widget" id="w-cine"><div class="w-tete" style="color:#ff2d55">${petiteIco(MINI_APPS[1], '#ff2d55')} Mon cinéma</div>
+        <div class="gros" style="font-size:30px">🍿</div><div class="petit-txt">Les séances<br>du jour</div></button>
     </div>
     <div id="rappels"></div>
     <h2>Mes apps</h2>
@@ -347,7 +347,7 @@ async function actionElement(a, id, bouton) {
 
 // ------------------------------------------------------------------ CINÉMA (données TMDB)
 const IMG = 'https://image.tmdb.org/t/p/';
-let ONGLET_CINE = 'affiche';
+let ONGLET_CINE = 'seances';
 async function tmdb(chemin, params = {}) {
   const r = await reglages();
   if (!r.tmdb) throw new Error('Ajoute ton jeton TMDB dans les Réglages');
@@ -367,12 +367,15 @@ function carteFilm(f, extra = '') {
     <b>${esc(titre)}</b><small>${date ? new Date(date + 'T12:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', year: 'numeric'}) : ''}</small></div>`;
 }
 async function vueCinema() {
-  const onglets = [['affiche', 'À l\'affiche'], ['bientot', 'Bientôt'], ['liste', 'Ma liste'], ['vus', 'Vus'], ['cherche', '🔍']];
+  const onglets = [['seances', 'Séances'], ['bientot', 'Prochainement'], ['liste', 'Ma liste'], ['vus', 'Vus'], ['cherche', '🔍']];
+  if (!onglets.some(o => o[0] === ONGLET_CINE)) ONGLET_CINE = 'seances';
   $('#vue').innerHTML = `<div class="onglets">${onglets.map(([k, n]) => `<button class="onglet${k === ONGLET_CINE ? ' actif' : ''}" data-o="${k}">${n}</button>`).join('')}</div>
-    <div id="cine"></div><p class="source">Données films : TMDB. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</p>`;
+    <div id="cine"></div><p class="source">Fiches films : TMDB. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</p>`;
   document.querySelectorAll('.onglet').forEach(b => b.onclick = () => { ONGLET_CINE = b.dataset.o; vueCinema(); });
   const zone = $('#cine');
   const brancher = () => zone.querySelectorAll('.film').forEach(f => f.onclick = () => aller('#film/' + f.dataset.id));
+  if (ONGLET_CINE === 'seances') return ongletSeances(zone);
+  if (ONGLET_CINE === 'bientot') return ongletProchainement(zone);
   if (ONGLET_CINE === 'liste' || ONGLET_CINE === 'vus') {
     const cle = ONGLET_CINE === 'liste' ? 'cine_liste' : 'cine_vus';
     if (ONGLET_CINE === 'liste') rafraichirListeCine(false).then(n => { if (n && ONGLET_CINE === 'liste') vueCinema(); });
@@ -396,22 +399,6 @@ async function vueCinema() {
     }, 350); };
     $('#q').focus(); return;
   }
-  zone.innerHTML = '<div class="vide">Chargement…</div>';
-  const cleCache = 'cine_cache_' + ONGLET_CINE;
-  try {
-    let d;
-    if (ONGLET_CINE === 'affiche') d = await tmdb('/movie/now_playing', {region: 'FR'});
-    else d = await tmdb('/discover/movie', {region: 'FR', 'release_date.gte': aujourdhui(), with_release_type: '3|2',
-      sort_by: 'popularity.desc', 'vote_count.gte': '0'});
-    const films = d.results.filter(f => f.poster_path);
-    await Stock.ecrire(cleCache, films);
-    zone.innerHTML = `<div class="affiches">${films.map(f => carteFilm(f)).join('')}</div>`;
-  } catch (e) {
-    const cache = await Stock.lire(cleCache, []);
-    zone.innerHTML = `<div class="carte vide">${esc(e.message)}${e.message.includes('Réglages') ? '<br><br><button class="btn sec petit" onclick="aller(\'#reglages\')">Ouvrir les Réglages</button>' : ''}</div>`
-      + (cache.length ? `<h2>Dernière version enregistrée</h2><div class="affiches">${cache.map(f => carteFilm(f)).join('')}</div>` : '');
-  }
-  brancher();
 }
 
 async function vueFilm(id) {
@@ -472,7 +459,161 @@ async function vueFilm(id) {
     document.querySelectorAll('.etoiles button').forEach(e => e.className = +e.dataset.n <= x.note ? 'on' : '');
   });
   if (ba) $('#b-ba').onclick = () => ouvrirLien('https://www.youtube.com/watch?v=' + ba.key);
-  $('#b-seances').onclick = () => ouvrirLien('https://www.allocine.fr/rechercher/?q=' + encodeURIComponent(f.title));
+  $('#b-seances').onclick = async () => {
+    try { const d = await chargerCine(false); const k = Object.keys(d.films || {}).find(x => d.films[x].tmdb === f.id);
+      if (k) return aller('#seance/' + k); toast('Pas de séance à Lyon ou Brignais pour ce film'); }
+    catch (e) { ouvrirLien('https://www.allocine.fr/rechercher/?q=' + encodeURIComponent(f.title)); }
+  };
+}
+
+// ------------------------------------------------------------------ MON CINÉMA (séances Pathé Lyon + CGR Brignais)
+// Les séances viennent du robot privé Toto-240/jarvis-cine (cine.json, mis à jour 2 fois par jour sur GitHub).
+const DEPOT_CINE = 'Toto-240/jarvis-cine';
+let CINE = null;            // données en mémoire
+let CINE_SALLE = null;      // cinéma choisi (null = tous)
+let CINE_JOUR = null;       // jour choisi (AAAA-MM-JJ)
+function dateLocale(d = new Date()) { return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+async function chargerCine(forcer) {
+  if (!CINE) CINE = await Stock.lire('cine_data', null);
+  const der = await Stock.lire('cine_data_t', 0);
+  if (CINE && !forcer && Date.now() - der < 3600e3) return CINE;
+  const r = await reglages();
+  if (!r.gh_cine) { if (CINE) return CINE; throw new Error('Ajoute le jeton GitHub « Mon cinéma » dans les Réglages'); }
+  let rep;
+  try { rep = await fetch(`https://api.github.com/repos/${DEPOT_CINE}/contents/cine.json?t=${Date.now()}`, {cache: 'no-store',
+    headers: {Authorization: 'Bearer ' + r.gh_cine.trim(), Accept: 'application/vnd.github.raw+json'}}); }
+  catch (e) { if (CINE) return CINE; throw new Error('Pas de connexion Internet'); }
+  if (!rep.ok) { if (CINE && rep.status >= 500) return CINE;
+    throw new Error(rep.status === 401 ? 'Jeton GitHub refusé ou expiré (Réglages)' : rep.status === 404 ? 'Jeton GitHub sans accès à jarvis-cine (Réglages)' : 'GitHub : erreur ' + rep.status); }
+  CINE = await rep.json();
+  await Stock.ecrire('cine_data', CINE); await Stock.ecrire('cine_data_t', Date.now());
+  return CINE;
+}
+const nomSalle = id => (CINE?.cinemas || []).find(c => c.id === id)?.nom || id;
+const courtSalle = id => nomSalle(id).replace(/^(Pathé|CGR)\s+/, '');
+function dureeTxt(m) { return m ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : ''; }
+function seancesAVenir(liste) {
+  const maint = new Date(), auj = dateLocale(), hm = maint.toTimeString().slice(0, 5);
+  return liste.filter(s => s.date > auj || (s.date === auj && s.heure >= hm));
+}
+function boutonSeance(s, avecSalle) {
+  const v = s.version && s.version !== 'VF' ? `<em>${esc(s.version)}</em>` : '';
+  const t = (s.tags || []).filter(x => x !== 'AVP').slice(0, 2).map(x => `<em>${esc(x)}</em>`).join('');
+  const avp = (s.tags || []).includes('AVP') ? '<em class="avp">AVP</em>' : '';
+  return `<button class="seance" data-lien="${esc(s.lien || '')}"><b>${esc(s.heure)}</b>${v}${t}${avp}${avecSalle ? `<small>${esc(courtSalle(s.cinema))}</small>` : ''}</button>`;
+}
+function brancherSeances(zone) {
+  zone.querySelectorAll('.seance').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.lien) ouvrirLien(b.dataset.lien); });
+  zone.querySelectorAll('[data-film]').forEach(f => f.onclick = () => aller('#seance/' + f.dataset.film));
+}
+function afficheFilm(f) { return f.affiche || ''; }
+function notesTxt(f) {
+  const n = [];
+  if (f.note) n.push(`★ ${f.note.toFixed ? f.note.toFixed(1) : f.note}/10`);
+  if (f.allocine_spect) n.push(`Spectateurs ${String(f.allocine_spect).replace('.', ',')}/5`);
+  if (f.allocine_presse) n.push(`Presse ${String(f.allocine_presse).replace('.', ',')}/5`);
+  return n.join(' · ');
+}
+
+async function ongletSeances(zone) {
+  zone.innerHTML = '<div class="vide">Chargement des séances…</div>';
+  let d;
+  try { d = await chargerCine(false); }
+  catch (e) { zone.innerHTML = `<div class="carte vide">${esc(e.message)}<br><br><button class="btn sec petit" onclick="aller('#reglages')">Ouvrir les Réglages</button></div>`; return; }
+  if (!CINE_SALLE) CINE_SALLE = await Stock.lire('cine_salle', 'tous');
+  const avenir = seancesAVenir(d.seances || []);
+  const jours = [...new Set(avenir.map(s => s.date))].sort().slice(0, 7);
+  if (!CINE_JOUR || !jours.includes(CINE_JOUR)) CINE_JOUR = jours[0];
+  const auj = dateLocale(), demain = dateLocale(new Date(Date.now() + 864e5));
+  const lib = j => j === auj ? "Auj." : j === demain ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric'}).replace('.', '');
+  const salles = [{id: 'tous', nom: 'Tous'}, ...(d.cinemas || []).map(c => ({id: c.id, nom: courtSalle(c.id)}))];
+  const choix = avenir.filter(s => s.date === CINE_JOUR && (CINE_SALLE === 'tous' || s.cinema === CINE_SALLE));
+  const parFilm = {};
+  choix.forEach(s => (parFilm[s.film] = parFilm[s.film] || []).push(s));
+  const films = Object.keys(parFilm).sort((a, b) => parFilm[b].length - parFilm[a].length);
+  const maj = d.maj ? new Date(d.maj).toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '?';
+  zone.innerHTML = `
+    <div class="defile">${salles.map(c => `<button class="puce${c.id === CINE_SALLE ? ' on' : ''}" data-salle="${c.id}">${esc(c.nom)}</button>`).join('')}</div>
+    <div class="defile">${jours.map(j => `<button class="puce jour${j === CINE_JOUR ? ' on' : ''}" data-jour="${j}">${esc(lib(j))}</button>`).join('')}</div>
+    ${films.length ? films.map(k => {
+      const f = d.films[k] || {titre: k};
+      const ss = parFilm[k];
+      const bloc = CINE_SALLE === 'tous'
+        ? [...new Set(ss.map(s => s.cinema))].map(c => `<div class="salle-nom">${esc(nomSalle(c))}</div><div class="horaires">${ss.filter(s => s.cinema === c).map(s => boutonSeance(s)).join('')}</div>`).join('')
+        : `<div class="horaires">${ss.map(s => boutonSeance(s)).join('')}</div>`;
+      return `<div class="carte film-seances" data-film="${esc(k)}">
+        <div class="fs-tete">${afficheFilm(f) ? `<img src="${esc(afficheFilm(f))}" loading="lazy" alt="">` : '<div class="sans">🎬</div>'}
+        <div><b>${esc(f.titre)}</b><small>${[dureeTxt(f.duree), (f.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</small>
+        ${notesTxt(f) ? `<small class="notes">${esc(notesTxt(f))}</small>` : ''}</div></div>${bloc}</div>`;
+    }).join('') : '<div class="carte vide">Plus de séance ce jour-là ici.</div>'}
+    <p class="source">Mis à jour ${esc(maj)} · <a href="#" id="maj-cine">Actualiser</a><br>Séances : Pathé et CGR (via AlloCiné) · Fiches : TMDB</p>`;
+  zone.querySelectorAll('[data-salle]').forEach(b => b.onclick = async () => { CINE_SALLE = b.dataset.salle; await Stock.ecrire('cine_salle', CINE_SALLE); ongletSeances(zone); });
+  zone.querySelectorAll('[data-jour]').forEach(b => b.onclick = () => { CINE_JOUR = b.dataset.jour; ongletSeances(zone); });
+  $('#maj-cine').onclick = async e => { e.preventDefault(); try { await chargerCine(true); toast('Séances à jour ✓'); } catch (x) { toast(x.message, true); } ongletSeances(zone); };
+  brancherSeances(zone);
+}
+
+async function ongletProchainement(zone) {
+  zone.innerHTML = '<div class="vide">Chargement…</div>';
+  let d;
+  try { d = await chargerCine(false); }
+  catch (e) { zone.innerHTML = `<div class="carte vide">${esc(e.message)}<br><br><button class="btn sec petit" onclick="aller('#reglages')">Ouvrir les Réglages</button></div>`; return; }
+  const auj = dateLocale();
+  const films = Object.entries(d.films || {}).filter(([, f]) => f.sortie && f.sortie > auj).sort((a, b) => a[1].sortie < b[1].sortie ? -1 : 1);
+  if (!films.length) { zone.innerHTML = '<div class="carte vide">Rien d\'annoncé pour l\'instant.</div>'; return; }
+  let mois = '';
+  zone.innerHTML = films.map(([k, f]) => {
+    const m = new Date(f.sortie + 'T12:00').toLocaleDateString('fr-FR', {month: 'long', year: 'numeric'});
+    const tete = m !== mois ? `${mois ? '</div>' : ''}<h2>${esc(m)}</h2><div class="affiches">` : '';
+    mois = m;
+    return tete + `<div class="film" data-film="${esc(k)}"><div class="aff">${afficheFilm(f) ? `<img src="${esc(afficheFilm(f))}" loading="lazy" alt="">` : '<div class="sans">🎬</div>'}
+      <span class="pastille">${new Date(f.sortie + 'T12:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'})}</span></div><b>${esc(f.titre)}</b><small>${esc((f.genres || [])[0] || '')}</small></div>`;
+  }).join('') + '</div>';
+  brancherSeances(zone);
+}
+
+async function vueSeance(k) {
+  $('#vue').innerHTML = '<div class="vide">Chargement…</div>';
+  const d = await chargerCine(false);
+  const f = d.films[k];
+  if (!f) throw new Error('Film introuvable (les séances ont peut-être changé)');
+  const ss = seancesAVenir((d.seances || []).filter(s => s.film === k));
+  const auj = dateLocale(), demain = dateLocale(new Date(Date.now() + 864e5));
+  const lib = j => j === auj ? "Aujourd'hui" : j === demain ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
+  const jours = [...new Set(ss.map(s => s.date))].sort();
+  const liste = await Stock.lire('cine_liste', []), vus = await Stock.lire('cine_vus', []);
+  const id = f.tmdb, dansListe = id && liste.some(x => x.id === id), vu = id && vus.find(x => x.id === id);
+  const fiche = id ? {id, titre: f.titre, affiche: null, date: f.sortie} : null;
+  // l'affiche TMDB (chemin court) sert à « Ma liste » ; on la récupère à l'ajout
+  $('#vue').innerHTML = `
+    <div class="fond-film" style="background-image:url('${esc(f.fond || afficheFilm(f))}')"></div>
+    <div class="tete-film">${afficheFilm(f) ? `<img src="${esc(afficheFilm(f))}" alt="">` : ''}
+      <div><h3>${esc(f.titre)}</h3><div class="meta">${f.sortie ? dateFr(f.sortie) : ''}${f.duree ? ' · ' + dureeTxt(f.duree) : ''}${f.public && f.public !== 'Tout public' ? '<br>' + esc(f.public) : ''}</div></div></div>
+    <div class="chips">${(f.genres || []).map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div>
+    ${notesTxt(f) ? `<div class="carte notes-film">${notesTxt(f).split(' · ').map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
+    <div class="ligne" style="margin:16px 0">
+      ${f.ba ? `<button class="btn" id="b-ba" style="flex:1.3;white-space:nowrap">▶ Bande-annonce</button>` : ''}
+      ${id ? `<button class="btn sec" id="b-liste" style="flex:1">${dansListe ? '✓ Ma liste' : vu ? '✓ Vu' : '+ À voir'}</button>` : ''}
+    </div>
+    <div class="carte"><p style="margin:0;line-height:1.5">${esc(f.synopsis || 'Pas encore de résumé.')}</p>
+      ${f.realisateur ? `<p class="meta" style="margin:12px 0 0">Réalisation : ${esc(f.realisateur)}</p>` : ''}
+      ${f.acteurs ? `<p class="meta" style="margin:4px 0 0">Avec : ${esc(f.acteurs)}</p>` : ''}
+      ${id ? `<p style="margin:12px 0 0"><a href="#film/${id}">Fiche complète (plateformes, casting) ›</a></p>` : ''}</div>
+    <h2>Séances</h2>
+    <div id="toutes">${jours.length ? jours.map(j => `<div class="carte"><b>${esc(lib(j))}</b>
+      ${[...new Set(ss.filter(s => s.date === j).map(s => s.cinema))].map(c => `<div class="salle-nom">${esc(nomSalle(c))}</div>
+        <div class="horaires">${ss.filter(s => s.date === j && s.cinema === c).map(s => boutonSeance(s)).join('')}</div>`).join('')}</div>`).join('')
+      : `<div class="carte vide">${f.sortie && f.sortie > auj ? 'Sortie le ' + esc(dateFr(f.sortie)) + '. Pas encore de séance annoncée.' : 'Plus de séance cette semaine.'}</div>`}</div>
+    <p class="source">Touche un horaire pour réserver sur le site du cinéma.<br>Séances : Pathé et CGR (via AlloCiné) · Fiche : TMDB</p>`;
+  brancherSeances($('#toutes'));
+  if (f.ba) $('#b-ba').onclick = () => ouvrirLien('https://www.youtube.com/watch?v=' + f.ba);
+  if (id) $('#b-liste').onclick = async () => {
+    if (dansListe || vu) return aller('#film/' + id);
+    let aff = null;
+    try { aff = (await tmdb('/movie/' + id)).poster_path; } catch (e) {}
+    await Stock.ecrire('cine_liste', [Object.assign(fiche, {affiche: aff}), ...await Stock.lire('cine_liste', [])]);
+    toast('Ajouté à ta liste ✓'); planifierNotifsCine(true); vueSeance(k);
+  };
 }
 
 // ------------------------------------------------------------------ FICHIERS (mini cloud : iPhone + PC)
@@ -835,7 +976,10 @@ async function vueReglages() {
       <button class="btn sec plein" id="t-te" style="margin-top:12px">Tester la connexion</button></div>
     <h2>🎬 Cinéma</h2><div class="carte">
       ${champ('tmdb', 'Jeton d\'accès en lecture TMDB (le long)', r.tmdb, 'password')}
-      <button class="btn sec plein" id="t-tmdb" style="margin-top:12px">Tester TMDB</button></div>
+      <button class="btn sec plein" id="t-tmdb" style="margin-top:12px">Tester TMDB</button>
+      ${champ('gh_cine', 'Jeton GitHub « Mon cinéma » (lecture seule de jarvis-cine)', r.gh_cine, 'password', 'github_pat_…')}
+      <p class="note" style="margin:6px 0 0">github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access : <b>Only jarvis-cine</b>. Permissions : <b>Contents : Read-only</b>.</p>
+      <button class="btn sec plein" id="t-gh" style="margin-top:12px">Tester les séances</button></div>
     <h2>🎓 ECAM</h2><div class="carte">
       ${champ('ecam_app', 'Lien d\'ouverture de l\'app Mon ECAM (si elle en a un)', r.ecam_app, 'text', 'ex. monecam://')}
       ${champ('ecam_web', 'Sinon, adresse web', r.ecam_web, 'url')}</div>
@@ -863,6 +1007,10 @@ async function vueReglages() {
     await Stock.ecrire('reglages', lire());
     try { const d = await (await teFetch('/api/list?pour=x', {timeout: 8000})).json(); toast('Connecté ✓ (' + d.appareils.length + ' appareil(s) connu(s))'); }
     catch (e) { toast(e.message, true); }
+  };
+  $('#t-gh').onclick = async () => {
+    await Stock.ecrire('reglages', lire());
+    try { const d = await chargerCine(true); toast('Séances OK ✓ (' + d.seances.length + ' séances)'); } catch (e) { toast(e.message, true); }
   };
   $('#t-tmdb').onclick = async () => {
     await Stock.ecrire('reglages', lire());

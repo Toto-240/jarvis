@@ -141,3 +141,25 @@ label.champ{display:block;margin:12px 2px 6px;color:var(--doux);font-size:13px}
   backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 8px 30px rgba(0,0,0,.25)}
 #toast.vu{opacity:1;transform:translate(-50%,0)}
 #toast.err{background:rgba(255,59,48,.95)}
+
+/* mon cinéma */
+.defile{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}
+.defile::-webkit-scrollbar{display:none}
+.puce{flex:none;border:0;background:var(--carte);border-radius:16px;padding:7px 14px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.puce.on{background:var(--texte);color:var(--fond)}
+.puce.jour{text-transform:capitalize}
+.film-seances{cursor:pointer}
+.fs-tete{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.fs-tete img,.fs-tete .sans{width:58px;aspect-ratio:2/3;border-radius:8px;object-fit:cover;flex:none;background:var(--carte2);display:grid;place-items:center}
+.fs-tete b{display:block;font-size:17px;line-height:1.25}
+.fs-tete small{display:block;color:var(--doux);font-size:13px;margin-top:3px}
+.fs-tete small.notes{color:#ff9500;font-weight:500}
+.salle-nom{font-size:12px;font-weight:600;color:var(--doux);text-transform:uppercase;letter-spacing:.3px;margin:10px 0 6px}
+.horaires{display:flex;flex-wrap:wrap;gap:7px}
+.seance{border:0;background:var(--accent-fond);color:var(--accent);border-radius:9px;padding:7px 10px;cursor:pointer;display:flex;align-items:baseline;gap:5px;font-size:15px}
+.seance b{font-weight:600}
+.seance em{font-style:normal;font-size:10px;font-weight:700;background:var(--accent);color:#fff;border-radius:4px;padding:1px 4px}
+.seance em.avp{background:#ff9500}
+.seance small{font-size:11px;color:var(--doux)}
+.seance:active{opacity:.6}
+.notes-film{display:flex;flex-wrap:wrap;gap:8px 16px;font-weight:600;color:#ff9500;font-size:15px}
