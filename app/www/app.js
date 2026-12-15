@@ -623,7 +623,8 @@ async function vueCode() {
       4. Connecte-toi avec <b>GitHub</b> (Toto-240).<br>
       5. Donne un nom à la machine (ex. <b>pc-tom</b>) et mets ce nom dans Jarvis › Réglages › Code.
     </div>`;
-  const ouvrir = u => r.code_plein_ecran ? ouvrirPleinEcran(u) : ouvrirLien(u);
+  // VS Code a besoin du vrai moteur Safari (service workers) : fenêtre Safari intégrée à Jarvis, en plein écran
+  const ouvrir = u => ouvrirLien(u);
   if (t) $('#vsc').onclick = () => ouvrir('https://vscode.dev/tunnel/' + encodeURIComponent(t));
   $('#ghd').onclick = () => ouvrir('https://github.dev/Toto-240/jarvis');
   $('#gh').onclick = () => ouvrirLien('https://github.com/Toto-240?tab=repositories');
@@ -815,9 +816,7 @@ async function vueReglages() {
       ${champ('ecam_web', 'Sinon, adresse web', r.ecam_web, 'url')}</div>
     <h2>💻 Code</h2><div class="carte">
       ${champ('code_tunnel', 'Nom du tunnel VS Code de ton PC', r.code_tunnel, 'text', 'ex. pc-tom')}
-      <label class="ligne" style="justify-content:space-between;margin-top:12px">
-        <span>Ouvrir en plein écran dans Jarvis<br><small class="note">Sinon : fenêtre Safari intégrée</small></span>
-        <input type="checkbox" id="code_plein_ecran" ${r.code_plein_ecran ? 'checked' : ''} style="width:24px;height:24px"></label></div>
+</div>
     <h2>📦 Mes apps</h2><div class="carte">
       ${champ('depots', 'Dépôts GitHub suivis (séparés par des virgules)', r.depots)}</div>
     <h2>🔔 Notifications</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
