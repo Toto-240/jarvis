@@ -1,4 +1,4 @@
-TRANSFERT EXPRESS 2.2 — le serveur du PC pour Jarvis
+TRANSFERT EXPRESS 2.3 — le serveur du PC pour Jarvis
 ====================================================
 
 Ce petit serveur tourne sur ton PC. Jarvis (iPhone), la page web et les
@@ -94,6 +94,18 @@ envoyer des fichiers, créer des dossiers.
   - Jarvis ne voit QUE ce dossier et ses sous-dossiers, jamais le reste du PC.
   - Une suppression depuis l'iPhone met l'élément dans « .Corbeille Jarvis »
     (dossier caché) : rien n'est effacé pour de vrai.
+
+------------------------------------------------------------------
+7) CODES INVITÉS (un autre appareil, 30 minutes)
+------------------------------------------------------------------
+  - Jarvis › Transfert › « 🎟 Code invité », ou le même bouton sur la page du PC.
+  - Sur l'autre appareil : https://transfert.tom-paret.com → tape le code.
+  - Le code marche UNE fois (un seul appareil) et la session dure 30 minutes.
+  - L'invité voit seulement ce qui est échangé pendant sa session : ni ton
+    historique, ni le cloud du PC. Il ne peut rien supprimer.
+  - 8 codes faux en 15 min depuis une adresse → bloquée 15 min.
+  - « Révoquer tous les codes » coupe tout de suite codes et invités.
+  - Redémarrer le serveur efface aussi tous les codes.
 
 ------------------------------------------------------------------
 À SAVOIR

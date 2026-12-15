@@ -26,7 +26,7 @@ from datetime import datetime
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.2"
+VERSION = "2.3"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_CONFIG = os.path.join(DOSSIER, "config.json")
 DOSSIER_RECUS = os.path.join(DOSSIER, "Transferts")
@@ -152,6 +152,64 @@ def nom_sur(nom):
     return nom[:120] or "fichier"
 
 
+# ------------------------------------------------------------------ codes invités (temporaires, usage unique)
+ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # sans 0/O, 1/I/L
+INVITES = {}   # code -> {"expire": ts, "cree": ts, "utilise": bool}
+SESSIONS = {}  # jeton -> {"expire": ts, "debut": iso, "nom": str}
+ECHECS = {}    # ip -> [ts, ...]
+
+
+def _nettoyer():
+    t = time.time()
+    for d in (INVITES, SESSIONS):
+        for k in [k for k, v in d.items() if v["expire"] < t]:
+            del d[k]
+
+
+def creer_invite(minutes=30):
+    minutes = max(5, min(int(minutes), 240))
+    with VERROU:
+        _nettoyer()
+        code = "".join(secrets.choice(ALPHABET_CODE) for _ in range(8))
+        INVITES[code] = {"expire": time.time() + minutes * 60, "cree": time.time(), "utilise": False}
+    journal(f"INVITÉ  code créé ({minutes} min)")
+    return code, INVITES[code]["expire"]
+
+
+def bloque(ip):
+    t = time.time()
+    ECHECS[ip] = [x for x in ECHECS.get(ip, []) if t - x < 900]
+    return len(ECHECS[ip]) >= 8  # 8 essais faux en 15 min → bloqué
+
+
+def utiliser_code(code, ip):
+    """Code valable et jamais utilisé → jeton de session jusqu'à l'expiration du code."""
+    code = re.sub(r"[^A-Z0-9]", "", (code or "").upper())
+    with VERROU:
+        _nettoyer()
+        if bloque(ip):
+            return None, "trop d'essais : réessaie dans 15 minutes"
+        inv = INVITES.get(code)
+        if not inv or inv["utilise"]:
+            ECHECS.setdefault(ip, []).append(time.time())
+            journal(f"INVITÉ  code refusé depuis {ip}")
+            return None, "code faux, expiré ou déjà utilisé"
+        inv["utilise"] = True
+        jeton = secrets.token_urlsafe(24)
+        SESSIONS[jeton] = {"expire": inv["expire"], "nom": f"Invité {code[:4]}",
+                           "debut": datetime.now().isoformat(timespec="seconds")}
+    journal(f"INVITÉ  code utilisé depuis {ip}")
+    return jeton, None
+
+
+def session(jeton):
+    if not jeton:
+        return None
+    with VERROU:
+        _nettoyer()
+        return SESSIONS.get(jeton)
+
+
 # ------------------------------------------------------------------ presse-papiers Windows
 def copier_presse_papiers_pc(texte):
     if os.name != "nt":
@@ -221,25 +279,50 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 pass
         return cle
 
-    def autorise(self):
+    def ip(self):
+        return self.headers.get("Cf-Connecting-Ip") or self.client_address[0]
+
+    def jeton_session(self):
+        j = self.headers.get("X-Session", "")
+        if not j and self.headers.get("Cookie"):
+            c = cookies.SimpleCookie()
+            try:
+                c.load(self.headers["Cookie"])
+                if "te_session" in c:
+                    j = c["te_session"].value
+            except cookies.CookieError:
+                pass
+        return j
+
+    def est_admin(self):
         if not self.depuis_internet():
             return True
         return hmac.compare_digest(self.cle_donnee().encode(), CFG["cle"].encode())
+
+    def invite(self):
+        """La session invité en cours (dict) ou None."""
+        return None if self.est_admin() else session(self.jeton_session())
+
+    def autorise(self):
+        return self.est_admin() or self.invite() is not None
 
     def refuser(self):
         ip = self.headers.get("Cf-Connecting-Ip") or self.client_address[0]
         journal(f"REFUSÉ  {ip}  {self.command} {urllib.parse.urlsplit(self.path).path}")
         if urllib.parse.urlsplit(self.path).path.startswith("/api/"):
-            self.repondre_json({"erreur": "clé manquante ou fausse"}, 401)
+            self.repondre_json({"erreur": "clé manquante ou fausse, ou session invité expirée"}, 401)
         else:
-            self.repondre(PAGE_CLE.encode("utf-8"), "text/html; charset=utf-8", 401)
+            self.repondre(PAGE_CLE.replace("__ERREUR__", "").encode("utf-8"), "text/html; charset=utf-8", 401)
+
+    def interdit_invite(self):
+        return self.repondre_json({"erreur": "réservé au propriétaire"}, 403)
 
     # --- réponses
     def entetes_cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers",
-                         "X-Cle, X-Nom, X-De, X-Pour, Content-Type")
+                         "X-Cle, X-Session, X-Nom, X-De, X-Pour, Content-Type")
         self.send_header("Access-Control-Expose-Headers", "Content-Disposition, X-Nom, X-Type")
         self.send_header("Access-Control-Max-Age", "86400")
 
@@ -350,19 +433,47 @@ class Gestionnaire(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        # code invité : ?code=XXXX-XXXX → cookie de session (30 min) puis page propre
+        if chemin == "/" and "code" in q:
+            jeton, err = utiliser_code(q["code"][0], self.ip())
+            if not jeton:
+                page = PAGE_CLE.replace("__ERREUR__", f'<p style="color:#f87171">{html.escape(err)}</p>')
+                return self.repondre(page.encode("utf-8"), "text/html; charset=utf-8", 401)
+            reste = int(SESSIONS[jeton]["expire"] - time.time())
+            self.send_response(303)
+            self.send_header("Set-Cookie", f"te_session={jeton}; Max-Age={reste}; Path=/; "
+                                           "HttpOnly; Secure; SameSite=Lax")
+            self.send_header("Location", "/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if chemin == "/api/ping":  # ne révèle rien, sert à tester l'adresse
             return self.repondre_json({"ok": True, "app": "Transfert Express", "version": VERSION,
                                        "cle_valide": self.autorise()})
         if not self.autorise():
             return self.refuser()
 
-        appareil = (q.get("pour") or [""])[0]
+        inv = self.invite()
+        appareil = inv["nom"] if inv else (q.get("pour") or [""])[0]
         if chemin == "/":
-            return self.repondre(page_web().encode("utf-8"), "text/html; charset=utf-8")
+            return self.repondre(page_web(inv).encode("utf-8"), "text/html; charset=utf-8")
         if chemin == "/api/list":
             idx = lire_index()
-            els = [e for e in idx["elements"] if pour_moi(e, appareil)][:100]
-            return self.repondre_json({"elements": els, "appareils": liste_appareils(idx)})
+            els = [e for e in idx["elements"] if pour_moi(e, appareil)]
+            if inv:  # un invité ne voit que ce qui a été échangé pendant sa session
+                els = [e for e in els if e["date"] >= inv["debut"]]
+            return self.repondre_json({"elements": els[:100], "appareils": liste_appareils(idx),
+                                       "invite": bool(inv),
+                                       "expire": int(inv["expire"]) if inv else None})
+        if chemin == "/api/invites":
+            if inv:
+                return self.interdit_invite()
+            with VERROU:
+                _nettoyer()
+                return self.repondre_json({
+                    "codes": [{"code": c[:4] + "-" + c[4:], "expire": int(v["expire"]), "utilise": v["utilise"]}
+                              for c, v in INVITES.items()],
+                    "sessions": len(SESSIONS)})
         if chemin == "/api/devices":
             return self.repondre_json({"appareils": liste_appareils(lire_index())})
         if chemin == "/api/latest":
@@ -372,11 +483,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self.repondre_json({"erreur": "rien reçu"}, 404)
             return self.envoyer_element(els[0])
         if chemin.startswith("/api/cloud/"):
+            if inv:
+                return self.interdit_invite()
             return self.cloud_get(chemin, (q.get("chemin") or [""])[0])
         m = re.match(r"^/api/(file|item)/([\w-]+)$", chemin)
         if m:
             for e in lire_index()["elements"]:
                 if e["id"] == m.group(2):
+                    if inv and (e["date"] < inv["debut"] or not pour_moi(e, appareil)):
+                        break
                     return self.envoyer_element(e)
             return self.repondre_json({"erreur": "introuvable"}, 404)
         self.repondre_json({"erreur": "page inconnue"}, 404)
@@ -390,7 +505,24 @@ class Gestionnaire(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self.refuser()
+        inv = self.invite()
+        if chemin == "/api/invite":
+            self.lire_corps_vers(open(os.devnull, "wb"))
+            if inv:
+                return self.interdit_invite()
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                minutes = int((q.get("minutes") or ["30"])[0])
+            except ValueError:
+                minutes = 30
+            code, expire = creer_invite(minutes)
+            joli = code[:4] + "-" + code[4:]
+            return self.repondre_json({"code": joli, "expire": int(expire),
+                                       "lien": f"{CFG['adresse_publique']}/?code={code}"})
         if chemin.startswith("/api/cloud/"):
+            if inv:
+                self.lire_corps_vers(open(os.devnull, "wb"))
+                return self.interdit_invite()
             return self.cloud_post(chemin)
         if chemin != "/api/send":
             return self.repondre_json({"erreur": "page inconnue"}, 404)
@@ -399,6 +531,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         nom = nom_sur(urllib.parse.unquote(h.get("X-Nom", "")))
         de = urllib.parse.unquote(h.get("X-De", "")).strip()[:40] or (
             "Internet" if self.depuis_internet() else "Réseau local")
+        if inv:
+            de = inv["nom"]  # un invité ne peut pas se faire passer pour un autre appareil
         pour = urllib.parse.unquote(h.get("X-Pour", "")).strip()[:40] or "tous"
         ctype = (h.get("Content-Type") or "application/octet-stream").split(";")[0].strip().lower()
         ident = uuid.uuid4().hex[:12]
@@ -444,7 +578,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
     def do_DELETE(self):
         if not self.autorise():
             return self.refuser()
+        if self.invite():
+            return self.interdit_invite()
         url = urllib.parse.urlsplit(self.path)
+        if url.path == "/api/invites":  # révoquer tous les codes et sessions invités
+            with VERROU:
+                INVITES.clear()
+                SESSIONS.clear()
+            journal("INVITÉ  tous les codes et sessions révoqués")
+            return self.repondre_json({"ok": True})
         if url.path == "/api/cloud/item":
             q = urllib.parse.parse_qs(url.query)
             return self.cloud_supprimer((q.get("chemin") or [""])[0])
@@ -570,17 +712,25 @@ Gestionnaire.cloud_supprimer = _cloud_supprimer
 # ------------------------------------------------------------------ pages
 PAGE_CLE = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Transfert Express</title>
-<style>body{background:#050b18;color:#e0f2fe;font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0}
-form{background:#0b1730;padding:28px;border-radius:18px;border:1px solid #1e3a5f;width:min(90vw,360px)}
+<style>body{background:#050b18;color:#e0f2fe;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0}
+.b{background:#0b1730;padding:28px;border-radius:18px;border:1px solid #1e3a5f;width:min(90vw,360px)}
 input,button{width:100%;padding:12px;border-radius:10px;border:1px solid #1e3a5f;background:#050b18;color:#e0f2fe;font-size:16px;box-sizing:border-box}
-button{margin-top:10px;background:#0ea5e9;border:0;font-weight:700;color:#00111f}</style></head>
-<body><form onsubmit="location='/?cle='+encodeURIComponent(document.getElementById('c').value);return false">
-<h2>🔒 Transfert Express</h2><p>Entre ta clé (elle est dans config.json sur le PC).</p>
-<input id="c" type="password" autocomplete="current-password" placeholder="Clé secrète"><button>Entrer</button></form></body></html>"""
+button{margin-top:10px;background:#0ea5e9;border:0;font-weight:700;color:#00111f}
+#code{text-transform:uppercase;letter-spacing:3px;text-align:center;font-size:22px}
+small{color:#7896b8}.ou{text-align:center;color:#7896b8;margin:18px 0 8px}</style></head>
+<body><div class="b"><h2>⚡ Transfert Express</h2>__ERREUR__
+<form onsubmit="location='/?code='+encodeURIComponent(document.getElementById('code').value);return false">
+<p>Code temporaire</p><input id="code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" maxlength="9">
+<button>Entrer</button><small>Valable 30 min, un seul appareil.</small></form>
+<div class="ou">— ou —</div>
+<form onsubmit="location='/?cle='+encodeURIComponent(document.getElementById('c').value);return false">
+<input id="c" type="password" autocomplete="current-password" placeholder="Clé secrète (propriétaire)"><button>Entrer avec la clé</button></form>
+</div></body></html>"""
 
 
-def page_web():
-    return PAGE_WEB.replace("__NOM_PC__", html.escape(CFG["nom_pc"]))
+def page_web(inv=None):
+    p = PAGE_WEB.replace("__NOM_PC__", html.escape(CFG["nom_pc"]))
+    return p.replace("__INVITE__", json.dumps({"nom": inv["nom"], "expire": int(inv["expire"])} if inv else None))
 
 
 PAGE_WEB = r"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
@@ -607,7 +757,10 @@ button.sec,select{background:#13284a;color:var(--t);border:1px solid var(--b)}
 .act{display:flex;gap:6px;flex-wrap:wrap}.act button{padding:7px 10px;font-size:13px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ok);color:#00140c;padding:10px 16px;border-radius:12px;font-weight:700;display:none}
 </style></head><body><main>
-<h1>⚡ Transfert Express</h1>
+<div class="ligne" style="justify-content:space-between;margin:6px 0 16px"><h1 style="margin:0">⚡ Transfert Express</h1>
+<button class="sec" id="b-inv" onclick="nouveauCode()" hidden>🎟 Code invité</button></div>
+<div class="carte" id="inv-ban" hidden style="border-color:#f59e0b;color:#fde68a"></div>
+<div class="carte" id="inv-code" hidden style="text-align:center"></div>
 <div class="carte">
  <textarea id="texte" placeholder="Écris ou colle un texte… (Ctrl+Entrée pour envoyer)"></textarea>
  <div class="ligne">
@@ -625,7 +778,8 @@ button.sec,select{background:#13284a;color:var(--t);border:1px solid var(--b)}
 <script>
 const $=s=>document.querySelector(s);
 window._p0=new URLSearchParams(location.search).get('pour');
-const MOI=(localStorage.getItem('te_moi')||(/iPhone|iPad|Android/.test(navigator.userAgent)?'Téléphone (web)':'__NOM_PC__'));
+const INV=__INVITE__;
+const MOI=INV?INV.nom:(localStorage.getItem('te_moi')||(/iPhone|iPad|Android/.test(navigator.userAgent)?'Téléphone (web)':'__NOM_PC__'));
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
 function taille(o){return o>1048576?(o/1048576).toFixed(1)+' Mo':o>1024?Math.round(o/1024)+' Ko':o+' o'}
 function quand(d){const t=new Date(d);return t.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' '+t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
@@ -660,6 +814,16 @@ async function charger(){
  window._els=d.elements}
 function copier(id){const e=_els.find(x=>x.id===id);navigator.clipboard.writeText(e.texte).then(()=>toast('Copié ✓'),()=>{$('#texte').value=e.texte;toast('Copie impossible : texte mis dans la zone')})}
 async function suppr(id){await fetch('/api/item/'+id,{method:'DELETE'});charger()}
+if(INV){const ban=$('#inv-ban');ban.hidden=false;const maj=()=>{const m=Math.max(0,Math.ceil((INV.expire*1000-Date.now())/60000));
+ ban.innerHTML=`👋 Session invité · encore <b>${m} min</b>. Tu ne vois que ce qui est échangé pendant ta session.`;if(m<=0)location.reload()};maj();setInterval(maj,20000)}
+else $('#b-inv').hidden=false;
+async function nouveauCode(){try{const r=await fetch('/api/invite?minutes=30',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.erreur||r.status);
+ const z=$('#inv-code');z.hidden=false;const h=new Date(d.expire*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+ z.innerHTML=`<div style="color:#94a3b8">Code invité · valable jusqu'à ${h} · un seul appareil</div><div style="font-size:40px;font-weight:800;letter-spacing:6px;margin:10px 0">${d.code}</div>
+ <div style="color:#94a3b8;margin-bottom:10px">Sur l'autre appareil : <b>transfert.tom-paret.com</b> → entrer ce code</div>
+ <div class="ligne" style="justify-content:center"><button onclick="navigator.clipboard.writeText('${d.lien}').then(()=>toast('Lien copié ✓'))">Copier le lien</button>
+ <button class="sec" onclick="revoquer()">Révoquer tous les codes</button></div>`}catch(e){toast('Erreur : '+e.message)}}
+async function revoquer(){await fetch('/api/invites',{method:'DELETE'});$('#inv-code').hidden=true;toast('Tous les codes et invités sont coupés ✓')}
 charger();setInterval(()=>{if(!document.hidden)charger()},5000);
 </script></body></html>"""
 

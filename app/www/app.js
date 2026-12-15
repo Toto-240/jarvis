@@ -194,7 +194,10 @@ async function nouveauxTransferts() {
 async function vueTransfert() {
   const c = await te();
   $('#vue').innerHTML = `
-    <div class="statut"><span class="point" id="pt"></span><span id="etat">Connexion…</span></div>
+    <div class="ligne" style="justify-content:space-between;margin-bottom:12px">
+      <div class="statut" style="margin:0"><span class="point" id="pt"></span><span id="etat">Connexion…</span></div>
+      <button class="btn sec petit" id="b-inv">🎟 Code invité</button></div>
+    <div class="carte" id="inv" hidden style="text-align:center"></div>
     <div class="carte">
       <textarea id="txt" placeholder="Texte ou lien à envoyer…"></textarea>
       <div class="ligne" style="margin-top:10px">
@@ -228,6 +231,28 @@ async function vueTransfert() {
     }
     $('#prog-txt').textContent = ''; $('#prog').style.display = 'none';
     toast(fs.length > 1 ? fs.length + ' fichiers envoyés ✓' : 'Envoyé ✓'); chargerRecus();
+  };
+  $('#b-inv').onclick = async () => {
+    try {
+      const d = await (await teFetch('/api/invite?minutes=30', {method: 'POST'})).json();
+      const h = new Date(d.expire * 1000).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+      const z = $('#inv'); z.hidden = false;
+      z.innerHTML = `<div class="note">Code invité · valable jusqu'à ${h} · un seul appareil</div>
+        <div style="font-size:38px;font-weight:800;letter-spacing:5px;margin:10px 0">${esc(d.code)}</div>
+        <div class="note" style="margin-bottom:12px">Sur l'autre appareil : <b>transfert.tom-paret.com</b>, puis ce code.<br>
+        L'invité ne voit que ce qui est échangé pendant sa session, jamais tes fichiers.</div>
+        <div class="ligne" style="justify-content:center">
+          <button class="btn petit" id="inv-part">Partager le lien</button>
+          <button class="btn sec petit" id="inv-rev">Révoquer tout</button></div>`;
+      $('#inv-part').onclick = async () => {
+        try { if (Share) await Share.share({title: 'Transfert Express', text: 'Code : ' + d.code, url: d.lien});
+              else { await navigator.clipboard.writeText(d.lien); toast('Lien copié ✓'); } } catch (e) {}
+      };
+      $('#inv-rev').onclick = async () => {
+        try { await teFetch('/api/invites', {method: 'DELETE'}); z.hidden = true; toast('Codes et invités coupés ✓'); }
+        catch (e) { toast(e.message, true); }
+      };
+    } catch (e) { toast(e.message, true); }
   };
   await chargerRecus(true);
   minuteur = setInterval(() => { if (!document.hidden) chargerRecus(); }, 6000);
