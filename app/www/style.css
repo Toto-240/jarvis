@@ -178,10 +178,6 @@ label.champ{display:block;margin:12px 2px 6px;color:var(--doux);font-size:13px}
 .onglet small{color:var(--doux);font-weight:500;margin-left:2px}
 
 /* ===== Mon cinéma : nouveaux affichages ===== */
-.cine-barre{gap:8px;align-items:center;margin-bottom:12px}
-.styles{display:flex;background:var(--carte);border-radius:10px;padding:3px;flex:none}
-.styles button{border:0;background:none;width:34px;height:30px;border-radius:8px;font-size:17px;color:var(--doux);cursor:pointer}
-.styles button.on{background:var(--fond);color:var(--texte);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .jours{gap:8px;margin-bottom:16px}
 .jour-tuile{flex:none;border:0;background:var(--carte);border-radius:14px;width:58px;padding:8px 0;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:var(--texte)}
 .jour-tuile small{font-size:11px;text-transform:uppercase;color:var(--doux);font-weight:600;letter-spacing:.3px}
@@ -214,32 +210,6 @@ label.champ{display:block;margin:12px 2px 6px;color:var(--doux);font-size:13px}
 .grand-seances{padding-top:4px}
 .grand-seances .salle-nom{margin:12px 0 7px}
 .grand-seances>.rail:first-child{margin-top:12px}
-
-/* style 2 : carrousel d'affiches */
-.carrousel{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:6px calc(50% - 90px) 14px;scrollbar-width:none}
-.carrousel::-webkit-scrollbar{display:none}
-.car{flex:none;width:180px;aspect-ratio:2/3;border:0;padding:0;border-radius:18px;overflow:hidden;scroll-snap-align:center;background:var(--carte);cursor:pointer;
-  transform:scale(.86);opacity:.55;transition:transform .25s,opacity .25s,box-shadow .25s}
-.car.on{transform:scale(1);opacity:1;box-shadow:0 12px 30px rgba(0,0,0,.35)}
-.car img{width:100%;height:100%;object-fit:cover;display:block}
-.car .sans{display:grid;place-items:center;height:100%;padding:12px;font-weight:600;text-align:center}
-.car-info{text-align:center;padding:2px 6px 6px}
-.car-info h3{font-size:22px;margin:0 0 4px}
-.car-info small{display:block;color:var(--doux);font-size:13px}
-.car-info small.notes{color:#ff9500;font-weight:600;margin-top:3px}
-.car-info .ligne{justify-content:center}
-.resume{color:var(--doux);font-size:14px;line-height:1.45;margin:10px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-
-/* style 3 : mur d'affiches */
-.mur{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
-.mur-film{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:var(--texte)}
-.mur-aff{position:relative;aspect-ratio:2/3;border-radius:16px;overflow:hidden;background:var(--carte)}
-.mur-aff img{width:100%;height:100%;object-fit:cover;display:block}
-.mur-aff .sans{display:grid;place-items:center;height:100%;font-size:40px}
-.prochaine{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;font-size:14px;border-radius:9px;padding:4px 9px;backdrop-filter:blur(6px)}
-.mur-note{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.65);color:#ffcc00;font-weight:700;font-size:12px;border-radius:8px;padding:3px 7px}
-.mur-film b{display:block;font-size:15px;line-height:1.25;margin-top:8px}
-.mur-film small{display:block;color:var(--doux);font-size:12px;margin-top:2px}
 
 /* page du film */
 .jour-bloc{margin-bottom:18px}

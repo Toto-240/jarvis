@@ -483,7 +483,6 @@ const DEPOT_CINE = 'Toto-240/jarvis-cine';
 let CINE = null;            // données en mémoire
 let CINE_SALLE = null;      // cinéma choisi (null = tous)
 let CINE_JOUR = null;       // jour choisi (AAAA-MM-JJ)
-let CINE_STYLE = null, CINE_SEL = null;   // affichage choisi (affiche / carrousel / mur)
 function dateLocale(d = new Date()) { return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
 async function chargerCine(forcer) {
   if (!CINE) CINE = await Stock.lire('cine_data', null);
@@ -552,24 +551,13 @@ async function ongletSeances(zone) {
   choix.forEach(s => (parFilm[s.film] = parFilm[s.film] || []).push(s));
   const films = Object.keys(parFilm).sort((a, b) => parFilm[b].length - parFilm[a].length);
   const maj = d.maj ? new Date(d.maj).toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '?';
-  if (!CINE_STYLE) CINE_STYLE = await Stock.lire('cine_style', 'affiche');
   const sousTitre = f => [dureeTxt(f.duree), (f.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
   const rails = ss => CINE_SALLE === 'tous'
     ? [...new Set(ss.map(s => s.cinema))].map(c => `<div class="salle-nom">${esc(nomSalle(c))}</div><div class="rail">${ss.filter(s => s.cinema === c).map(s => tuile(s)).join('')}</div>`).join('')
     : `<div class="rail">${ss.map(s => tuile(s)).join('')}</div>`;
   let corps = '';
   if (!films.length) corps = '<div class="carte vide">Plus de séance ce jour-là ici.</div>';
-  else if (CINE_STYLE === 'carrousel') {
-    if (!films.includes(CINE_SEL)) CINE_SEL = films[0];
-    corps = `<div class="carrousel" id="carrousel">${films.map(k => { const f = d.films[k] || {titre: k};
-      return `<button class="car${k === CINE_SEL ? ' on' : ''}" data-car="${esc(k)}">${afficheFilm(f) ? `<img src="${esc(afficheFilm(f))}" alt="" loading="lazy">` : `<div class="sans">${esc(f.titre)}</div>`}</button>`; }).join('')}</div>
-      <div id="car-detail"></div>`;
-  } else if (CINE_STYLE === 'mur') {
-    corps = `<div class="mur">${films.map(k => { const f = d.films[k] || {titre: k}; const ss = parFilm[k];
-      return `<button class="mur-film" data-film="${esc(k)}"><div class="mur-aff">${afficheFilm(f) ? `<img src="${esc(afficheFilm(f))}" alt="" loading="lazy">` : `<div class="sans">🎬</div>`}
-        <span class="prochaine">${esc(ss[0].heure)}</span>${f.note ? `<span class="mur-note">★ ${esc(Number(f.note).toFixed(1))}</span>` : ''}</div>
-        <b>${esc(f.titre)}</b><small>${ss.length} séance${ss.length > 1 ? 's' : ''} · ${esc(sousTitre(f) || '')}</small></button>`; }).join('')}</div>`;
-  } else {
+  else {
     corps = films.map(k => { const f = d.films[k] || {titre: k};
       return `<article class="grand-film">
         <div class="hero" data-film="${esc(k)}" style="background-image:url('${esc(f.fond || afficheFilm(f) || '')}')">
@@ -580,36 +568,10 @@ async function ongletSeances(zone) {
         <div class="grand-seances">${rails(parFilm[k])}</div></article>`; }).join('');
   }
   zone.innerHTML = `
-    <div class="ligne cine-barre">
-      <div class="defile" style="flex:1;margin-bottom:0">${salles.map(c => `<button class="puce${c.id === CINE_SALLE ? ' on' : ''}" data-salle="${c.id}">${esc(c.nom)}</button>`).join('')}</div>
-      <div class="styles">${[['affiche', '▭'], ['carrousel', '◫'], ['mur', '▦']].map(([k, i]) => `<button class="${k === CINE_STYLE ? 'on' : ''}" data-style="${k}" aria-label="${k}">${i}</button>`).join('')}</div>
-    </div>
+    <div class="defile">${salles.map(c => `<button class="puce${c.id === CINE_SALLE ? ' on' : ''}" data-salle="${c.id}">${esc(c.nom)}</button>`).join('')}</div>
     <div class="defile jours">${jours.map(j => `<button class="jour-tuile${j === CINE_JOUR ? ' on' : ''}" data-jour="${j}"><small>${esc(lib(j).split(' ')[0])}</small><b>${new Date(j + 'T12:00').getDate()}</b></button>`).join('')}</div>
     ${corps}
     <p class="source">Mis à jour ${esc(maj)} · <a href="#" id="maj-cine">Actualiser</a><br>Séances : Pathé et CGR (via AlloCiné) · Fiches : TMDB</p>`;
-  zone.querySelectorAll('[data-style]').forEach(b => b.onclick = async () => { CINE_STYLE = b.dataset.style; await Stock.ecrire('cine_style', CINE_STYLE); ongletSeances(zone); });
-  if (CINE_STYLE === 'carrousel' && films.length) {
-    const montrer = k => {
-      CINE_SEL = k; const f = d.films[k] || {titre: k};
-      zone.querySelectorAll('.car').forEach(c => c.classList.toggle('on', c.dataset.car === k));
-      $('#car-detail').innerHTML = `<div class="car-info"><h3>${esc(f.titre)}</h3><small>${esc(sousTitre(f))}</small>
-        ${notesTxt(f) ? `<small class="notes">${esc(notesTxt(f))}</small>` : ''}
-        ${f.synopsis ? `<p class="resume">${esc(f.synopsis)}</p>` : ''}
-        <div class="ligne" style="gap:8px;margin-top:10px">${f.ba ? `<button class="btn petit" id="car-ba">▶ Bande-annonce</button>` : ''}<button class="btn sec petit" data-film="${esc(k)}">Fiche du film</button></div></div>
-        <div class="grand-seances">${rails(parFilm[k])}</div>`;
-      if (f.ba) $('#car-ba').onclick = () => ouvrirLien('https://www.youtube.com/watch?v=' + f.ba);
-      brancherSeances($('#car-detail'));
-    };
-    const car = $('#carrousel'); let t;
-    zone.querySelectorAll('.car').forEach(c => c.onclick = () => { c.scrollIntoView({behavior: 'smooth', inline: 'center', block: 'nearest'}); montrer(c.dataset.car); });
-    car.onscroll = () => { clearTimeout(t); t = setTimeout(() => {
-      const mil = car.getBoundingClientRect().left + car.clientWidth / 2; let best = null, dist = 1e9;
-      car.querySelectorAll('.car').forEach(c => { const r = c.getBoundingClientRect(); const dd = Math.abs(r.left + r.width / 2 - mil); if (dd < dist) { dist = dd; best = c; } });
-      if (best && best.dataset.car !== CINE_SEL) montrer(best.dataset.car);
-    }, 90); };
-    montrer(CINE_SEL);
-    requestAnimationFrame(() => zone.querySelector('.car.on')?.scrollIntoView({inline: 'center', block: 'nearest'}));
-  }
   zone.querySelectorAll('[data-salle]').forEach(b => b.onclick = async () => { CINE_SALLE = b.dataset.salle; await Stock.ecrire('cine_salle', CINE_SALLE); ongletSeances(zone); });
   zone.querySelectorAll('[data-jour]').forEach(b => b.onclick = () => { CINE_JOUR = b.dataset.jour; ongletSeances(zone); });
   $('#maj-cine').onclick = async e => { e.preventDefault(); try { await chargerCine(true); toast('Séances à jour ✓'); } catch (x) { toast(x.message, true); } ongletSeances(zone); };
