@@ -163,3 +163,16 @@ label.champ{display:block;margin:12px 2px 6px;color:var(--doux);font-size:13px}
 .seance small{font-size:11px;color:var(--doux)}
 .seance:active{opacity:.6}
 .notes-film{display:flex;flex-wrap:wrap;gap:8px 16px;font-weight:600;color:#ff9500;font-size:15px}
+
+/* alternance */
+.offre{align-items:flex-start}
+.offre .txt>span{display:block}
+.logo-ent{width:42px;height:42px;border-radius:10px;background:var(--carte2);flex:none;margin-top:10px;position:relative;overflow:hidden;display:grid;place-items:center}
+.logo-ent b{font-size:18px;color:var(--doux)}
+.logo-ent img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:3px}
+.pastille-new{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--erreur);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.raisons{display:flex!important;flex-wrap:wrap;gap:4px;margin-top:6px}
+.raisons em{font-style:normal;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-fond);border-radius:6px;padding:2px 6px}
+.jauge{height:4px;border-radius:2px;background:var(--carte2);margin-top:8px;overflow:hidden}
+.jauge span{display:block;height:100%;background:var(--ok);border-radius:2px}
+.onglet small{color:var(--doux);font-weight:500;margin-left:2px}

@@ -67,6 +67,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
+  {id: 'alternance', nom: 'Alternance', desc: 'Offres iziA faites pour toi', coul: '#30b0c7',
+   ico: SVG('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/>')},
   {id: 'ecam', nom: 'Mon ECAM', desc: "Ouvrir l'appli", coul: '#ff9500',
    ico: SVG('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>')},
   {id: 'site', nom: 'Mon site', desc: 'tom-paret.com', coul: '#34c759',
@@ -87,13 +89,13 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
@@ -150,6 +152,8 @@ async function vueAccueil() {
   }
   const proches = avenir.filter(f => f.date <= dans7);
   if (proches.length) { const b = $('#badge-cinema'); b.textContent = proches.length; b.hidden = false; }
+  // alternance : nouvelles offres pas encore vues
+  nouvellesOffres().then(n => { if (n) { const b = $('#badge-alternance'); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } } }).catch(() => {});
   // mise à jour de Jarvis
   try {
     const maj = await verifierMiseAJour();
@@ -623,6 +627,76 @@ async function vueSeance(k) {
   };
 }
 
+// ------------------------------------------------------------------ ALTERNANCE (offres iziA triées par le robot jarvis-cine)
+let ALT = null, ALT_ZONE = null;
+async function chargerAlternance(forcer) {
+  if (!ALT) ALT = await Stock.lire('alt_data', null);
+  const der = await Stock.lire('alt_data_t', 0);
+  if (ALT && !forcer && Date.now() - der < 15 * 60e3) return ALT;
+  const r = await reglages();
+  if (!r.gh_cine) { if (ALT) return ALT; throw new Error('Ajoute le jeton GitHub (jarvis-cine) dans les Réglages'); }
+  let rep;
+  try { rep = await fetch(`https://api.github.com/repos/${DEPOT_CINE}/contents/alternance.json?t=${Date.now()}`, {cache: 'no-store',
+    headers: {Authorization: 'Bearer ' + r.gh_cine.trim(), Accept: 'application/vnd.github.raw+json'}}); }
+  catch (e) { if (ALT) return ALT; throw new Error('Pas de connexion Internet'); }
+  if (rep.status === 404) throw new Error("Le robot Alternance n'a pas encore tourné (ou il attend le code iziA)");
+  if (!rep.ok) { if (ALT && rep.status >= 500) return ALT; throw new Error(rep.status === 401 ? 'Jeton GitHub refusé ou expiré (Réglages)' : 'GitHub : erreur ' + rep.status); }
+  ALT = await rep.json();
+  await Stock.ecrire('alt_data', ALT); await Stock.ecrire('alt_data_t', Date.now());
+  return ALT;
+}
+async function nouvellesOffres() {
+  const d = await chargerAlternance(false); const vus = new Set(await Stock.lire('alt_vus', []));
+  return (d.offres || []).filter(o => !vus.has(String(o.id))).length;
+}
+function quandOffre(iso) {
+  if (!iso) return '';
+  const j = Math.round((new Date(aujourdhui() + 'T12:00') - new Date(iso + 'T12:00')) / 864e5);
+  return j <= 0 ? "aujourd'hui" : j === 1 ? 'hier' : j < 31 ? `il y a ${j} j` : new Date(iso + 'T12:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'});
+}
+async function vueAlternance() {
+  const zone = $('#vue');
+  zone.innerHTML = '<div class="vide">Chargement des offres…</div>';
+  let d;
+  try { d = await chargerAlternance(false); }
+  catch (e) { zone.innerHTML = `<div class="carte vide">${esc(e.message)}<br><br><button class="btn sec petit" onclick="aller('#reglages')">Ouvrir les Réglages</button></div>`; return; }
+  if (!ALT_ZONE) ALT_ZONE = await Stock.lire('alt_zone', 'lyon');
+  const vus = new Set(await Stock.lire('alt_vus', []));
+  const toutes = d.offres || [];
+  const filtre = o => ALT_ZONE === 'toutes' || (ALT_ZONE === 'lyon' ? o.zone === 'lyon' : o.zone !== 'autre');
+  const liste = toutes.filter(filtre);
+  const nb = z => toutes.filter(o => z === 'toutes' || (z === 'lyon' ? o.zone === 'lyon' : o.zone !== 'autre')).length;
+  const nouv = liste.filter(o => !vus.has(String(o.id))).length;
+  const maj = d.maj ? new Date(d.maj).toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '?';
+  const smax = Math.max(1, ...toutes.map(o => o.score || 0));
+  zone.innerHTML = `
+    <div class="onglets">${[['lyon', 'Lyon'], ['aura', 'Rhône-Alpes'], ['toutes', 'Toutes']].map(([k, n]) =>
+      `<button class="onglet${k === ALT_ZONE ? ' actif' : ''}" data-z="${k}">${n} <small>${nb(k)}</small></button>`).join('')}</div>
+    ${nouv ? `<div class="ligne" style="justify-content:space-between;margin:0 2px 10px"><span class="note">${nouv} nouvelle${nouv > 1 ? 's' : ''} offre${nouv > 1 ? 's' : ''}</span>
+      <button class="btn sec petit" id="tout-vu">Tout marquer comme vu</button></div>` : ''}
+    ${liste.length ? `<div class="liste offres">${liste.map(o => `
+      <button class="rangee offre" data-id="${esc(o.id)}" data-lien="${esc(o.lien)}">
+        <span class="logo-ent">${o.logo ? `<img src="${esc(o.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc((o.entreprise || '?')[0])}</b></span>
+        <span class="txt"><span>${!vus.has(String(o.id)) ? '<i class="pastille-new">Nouveau</i>' : ''}${esc(o.titre)}
+          <small>${esc(o.entreprise)}${o.ville ? ' · ' + esc(o.ville) : ''}${o.date ? ' · ' + esc(quandOffre(o.date)) : ''}</small>
+          <span class="raisons">${(o.raisons || []).map(r => `<em>${esc(r)}</em>`).join('')}</span>
+          <span class="jauge"><span style="width:${Math.round(100 * (o.score || 0) / smax)}%"></span></span></span>
+          <i class="chevron"></i></span>
+      </button>`).join('')}</div>` : '<div class="carte vide">Aucune offre ici pour l\'instant.<br>Essaie « Rhône-Alpes » ou « Toutes ».</div>'}
+    <p class="source">Mis à jour ${esc(maj)} · <a href="#" id="maj-alt">Actualiser</a><br>Offres iziA triées selon ton cursus (S1 + S2) · touche une offre pour l'ouvrir dans iziA</p>`;
+  zone.querySelectorAll('[data-z]').forEach(b => b.onclick = async () => { ALT_ZONE = b.dataset.z; await Stock.ecrire('alt_zone', ALT_ZONE); vueAlternance(); });
+  zone.querySelectorAll('.offre').forEach(b => b.onclick = async () => {
+    const v = await Stock.lire('alt_vus', []); if (!v.includes(b.dataset.id)) { v.push(b.dataset.id); await Stock.ecrire('alt_vus', v.slice(-3000)); }
+    b.querySelector('.pastille-new')?.remove();
+    ouvrirLien(b.dataset.lien, true);   // dans Safari, où tu es déjà connecté à iziA
+  });
+  if ($('#tout-vu')) $('#tout-vu').onclick = async () => {
+    const v = new Set(await Stock.lire('alt_vus', [])); toutes.forEach(o => v.add(String(o.id)));
+    await Stock.ecrire('alt_vus', [...v].slice(-3000)); vueAlternance();
+  };
+  $('#maj-alt').onclick = async e => { e.preventDefault(); try { await chargerAlternance(true); toast('Offres à jour ✓'); } catch (x) { toast(x.message, true); } vueAlternance(); };
+}
+
 // ------------------------------------------------------------------ FICHIERS (mini cloud : iPhone + PC)
 function ongletsFichiers(actif) {
   return `<div class="onglets"><button class="onglet${actif === 'iphone' ? ' actif' : ''}" onclick="aller('#fichiers')">📱 Sur l'iPhone</button>
@@ -984,7 +1058,7 @@ async function vueReglages() {
     <h2>🎬 Cinéma</h2><div class="carte">
       ${champ('tmdb', 'Jeton d\'accès en lecture TMDB (le long)', r.tmdb, 'password')}
       <button class="btn sec plein" id="t-tmdb" style="margin-top:12px">Tester TMDB</button>
-      ${champ('gh_cine', 'Jeton GitHub « Mon cinéma » (lecture seule de jarvis-cine)', r.gh_cine, 'password', 'github_pat_…')}
+      ${champ('gh_cine', 'Jeton GitHub (lecture seule de jarvis-cine) : cinéma et alternance', r.gh_cine, 'password', 'github_pat_…')}
       <p class="note" style="margin:6px 0 0">github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access : <b>Only jarvis-cine</b>. Permissions : <b>Contents : Read-only</b>.</p>
       <button class="btn sec plein" id="t-gh" style="margin-top:12px">Tester les séances</button></div>
     <h2>🎓 ECAM</h2><div class="carte">
