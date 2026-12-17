@@ -353,3 +353,17 @@ body.accueil main,body.accueil #vue,body.accueil .vue{background:transparent!imp
 .r-jb.on{background:var(--alerte);color:#fff}
 
 .r-onglets .onglet{flex:1 1 0;padding:6px 2px;font-size:13px;min-width:0}
+
+/* ranger les icônes de l'accueil */
+.accueil-bas{text-align:center;margin-top:18px}
+.lien-clair{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:7px 16px;font-size:13px;font-weight:500;cursor:pointer;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+body.rangement .lien-clair{background:#fff;color:#000;font-weight:600}
+body.rangement .grille-apps{touch-action:none;-webkit-user-select:none;user-select:none}
+.app{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body.rangement .app .app-ico{animation:tremble .28s ease-in-out infinite alternate}
+body.rangement .app:nth-child(2n) .app-ico{animation-delay:-.14s}
+@keyframes tremble{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+.app.levee{z-index:5}
+.app.levee .app-ico{animation:none!important;transform:scale(1.15);box-shadow:0 14px 30px rgba(0,0,0,.5)}
+body.rangement .app-badge{display:none}

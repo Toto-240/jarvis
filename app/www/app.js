@@ -98,6 +98,7 @@ async function afficher() {
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
   document.body.classList.toggle('accueil', accueil);
+  if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
@@ -128,7 +129,65 @@ function iconeApp(id) {
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${dessin}</svg></span>`;
 }
 
+async function ordreApps() {
+  const enr = await Stock.lire('accueil_ordre', []);
+  const rang = id => { const k = enr.indexOf(id); return k < 0 ? 1000 + MINI_APPS.findIndex(a => a.id === id) : k; };
+  return [...MINI_APPS].sort((a, b) => rang(a.id) - rang(b.id));
+}
+
+// ranger les icônes : appui long (ou « Ranger les icônes »), puis glisser ; « Terminé » pour enregistrer
+function brancherRangement() {
+  const grille = $('#grille'), bouton = $('#ranger');
+  if (!grille) return;
+  const entrer = () => {
+    document.body.classList.add('rangement'); bouton.textContent = 'Terminé';
+    try { navigator.vibrate?.(15); } catch (e) {}
+  };
+  const sortir = async () => {
+    document.body.classList.remove('rangement'); bouton.textContent = 'Ranger les icônes';
+    await Stock.ecrire('accueil_ordre', [...grille.querySelectorAll('.app')].map(a => a.dataset.id));
+    toast('Ordre enregistré ✓');
+  };
+  bouton.onclick = () => document.body.classList.contains('rangement') ? sortir() : entrer();
+  $('#reinit-ordre')?.remove();
+  let appui = null, glisse = null, x0 = 0, y0 = 0;
+  grille.addEventListener('contextmenu', e => e.preventDefault());
+  grille.querySelectorAll('.app').forEach(app => {
+    app.addEventListener('pointerdown', e => {
+      x0 = e.clientX; y0 = e.clientY;
+      if (!document.body.classList.contains('rangement')) {
+        appui = setTimeout(() => { appui = null; entrer(); }, 550);
+        return;
+      }
+      e.preventDefault();
+      glisse = app; app.classList.add('levee');
+    });
+  });
+  const bouger = e => {
+    if (appui && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(appui); appui = null; }
+    if (!glisse) return;
+    e.preventDefault();
+    glisse.style.pointerEvents = 'none';
+    const cible = document.elementFromPoint(e.clientX, e.clientY)?.closest('.app');
+    glisse.style.pointerEvents = '';
+    if (!cible || cible === glisse || cible.parentNode !== grille) return;
+    const liste = [...grille.children], i = liste.indexOf(glisse), j = liste.indexOf(cible);
+    grille.insertBefore(glisse, i < j ? cible.nextSibling : cible);
+  };
+  const fin = () => {
+    if (appui) { clearTimeout(appui); appui = null; }
+    if (glisse) { glisse.classList.remove('levee'); glisse = null; }
+  };
+  window.__finRangement?.();   // enlève les écouteurs de l'accueil précédent
+  document.addEventListener('pointermove', bouger, {passive: false});
+  document.addEventListener('pointerup', fin);
+  document.addEventListener('pointercancel', fin);
+  window.__finRangement = () => { document.removeEventListener('pointermove', bouger); document.removeEventListener('pointerup', fin); document.removeEventListener('pointercancel', fin); };
+  grille.addEventListener('touchmove', e => { if (glisse) e.preventDefault(); }, {passive: false});
+}
+
 async function vueAccueil() {
+  const ordre = await ordreApps();
   const h = new Date().getHours();
   const salut = h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir';
   const jour = new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
@@ -136,13 +195,16 @@ async function vueAccueil() {
     <div class="salut"><span>${jour}</span><b>${salut}, Tom</b></div>
     <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
     <div id="rappels"></div>
-    <div class="grille-apps">${MINI_APPS.map(a => `
+    <div class="grille-apps" id="grille">${ordre.map(a => `
       <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}
         <span class="badge app-badge" id="badge-${a.id}" hidden></span><span class="app-nom">${esc(NOMS_COURTS[a.id] || a.nom)}</span></button>`).join('')}</div>
+    <div class="accueil-bas"><button class="lien-clair" id="ranger">Ranger les icônes</button></div>
     <p class="source accueil-v">Jarvis ${esc(VERSION)}</p>`;
   document.querySelectorAll('.app[data-id]').forEach(t => t.onclick = () => {
+    if (document.body.classList.contains('rangement')) return;
     const id = t.dataset.id; id === 'ecam' ? ouvrirEcam() : aller('#' + id);
   });
+  brancherRangement();
   $('#w-meteo').onclick = () => aller('#meteo');
   widgetMeteo();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
