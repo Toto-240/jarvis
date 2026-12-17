@@ -41,6 +41,7 @@ jobs:
         run: |
           npx cap add ios
           npx cap sync ios
+          grep -o '"packageClassList"[^]]*]' ios/App/App/capacitor.config.json || true
 
       - name: Icône, nom et autorisations
         run: |
@@ -62,6 +63,7 @@ jobs:
           plutil -replace NSPhotoLibraryUsageDescription -string "Jarvis envoie au PC les photos que tu choisis." "$PL"
           plutil -replace NSCameraUsageDescription -string "Jarvis peut prendre une photo pour l'envoyer au PC." "$PL"
           plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$PL"
+          plutil -replace NSFaceIDUsageDescription -string "Jarvis utilise Face ID pour protéger tes données." "$PL"
           # Wi-Fi de la maison : autoriser http://192.168.x.x (adresses locales uniquement)
           plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PL"
           plutil -lint "$PL"

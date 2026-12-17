@@ -1,0 +1,10 @@
+{
+  "name": "jarvis-securite",
+  "version": "1.0.0",
+  "description": "Jarvis : Face ID (ou code de l'iPhone) et trousseau iOS pour les clés",
+  "private": true,
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=7.0.0" }
+}

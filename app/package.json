@@ -13,7 +13,8 @@
     "@capacitor/ios": "latest",
     "@capacitor/local-notifications": "latest",
     "@capacitor/preferences": "latest",
-    "@capacitor/share": "latest"
+    "@capacitor/share": "latest",
+    "jarvis-securite": "file:plugins/securite"
   },
   "devDependencies": {
     "@capacitor/cli": "latest"
