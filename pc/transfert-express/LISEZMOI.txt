@@ -108,6 +108,26 @@ envoyer des fichiers, créer des dossiers.
   - Redémarrer le serveur efface aussi tous les codes.
 
 ------------------------------------------------------------------
+8) MON PC : TABLEAU DE BORD DANS JARVIS (version 2.4)
+------------------------------------------------------------------
+  Jarvis › Mon PC affiche l'état du PC (processeur, mémoire, disques,
+  batterie, carte graphique, réseau, programmes) et permet de
+  verrouiller, mettre en veille ou éteindre le PC à distance.
+
+  Une seule fois, dans PowerShell :
+      py -m pip install psutil
+  puis relance Transfert Express.
+
+  - Les actions (verrouiller / veille / éteindre) demandent TOUJOURS la clé,
+    même depuis le Wi-Fi de la maison. Les invités n'y ont pas accès.
+  - Éteindre : le PC s'éteint après 60 secondes ; « Annuler » dans Jarvis
+    (ou « shutdown /a » dans PowerShell) l'arrête.
+  - Alertes sur ton téléphone (ntfy) : ouvre config.json, mets ton sujet
+    ntfy dans "ntfy" (ex. "ntfy": "tom-alternance-8k3x9q"), enregistre,
+    relance. Tu es prévenu si la batterie passe sous 20 %, si un disque est
+    plein à 90 % ou si le processeur reste à 100 % pendant 5 minutes.
+
+------------------------------------------------------------------
 À SAVOIR
 ------------------------------------------------------------------
 - Le PC doit être allumé (pas en veille) pour que ça marche.

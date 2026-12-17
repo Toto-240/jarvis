@@ -69,6 +69,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 4c-1 1.5 1 2.5 0 4M13 4c-1 1.5 1 2.5 0 4"/>')},
   {id: 'cinema', nom: 'Mon cinéma', desc: 'Séances Pathé Lyon et CGR Brignais', coul: '#ff2d55',
    ico: SVG('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/>')},
+  {id: 'monpc', nom: 'Mon PC', desc: 'Processeur, mémoire, batterie… et actions à distance', coul: '#30d158',
+   ico: SVG('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20M7 11h2.5l1.5-3 2 5 1.5-2H17"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'alternance', nom: 'Alternance', desc: 'Offres iziA faites pour toi', coul: '#30b0c7',
@@ -91,7 +93,7 @@ $('#btn-reglages').onclick = () => aller('#reglages');
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
   const [route, arg] = location.hash.replace('#', '').split('/');
-  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas,
+  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
                 code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance};
   const accueil = !route;
@@ -99,7 +101,7 @@ async function afficher() {
   $('#barre').className = accueil ? 'accueil' : '';
   document.body.classList.toggle('accueil', accueil);
   if (!accueil) document.body.classList.remove('rangement');
-  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas',
+  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
@@ -115,6 +117,7 @@ const ICONES = {
   meteo: ['#56ccf2', '#2f80ed', '<circle cx="9" cy="9" r="3.4"/><path d="M9 2.8v1.4M2.8 9h1.4M4.6 4.6l1 1M13.4 4.6l-1 1"/><path d="M8.5 19h8.2a3.3 3.3 0 0 0 .2-6.6 4.6 4.6 0 0 0-8.8 1.4A2.7 2.7 0 0 0 8.5 19z" fill="rgba(255,255,255,.25)"/><path d="M10 21.5l.6-1M13.5 21.5l.6-1"/>'],
   cinema: ['#ff5f6d', '#c31432', '<path d="M4 9h16v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z"/><path d="M4 9l15.2-4.4.6 2.2L4.6 11.2"/><path d="M8.2 7.8l2 2.6M12.6 6.5l2 2.6"/><path d="M10.5 13.2v4.4l3.6-2.2z" fill="#fff"/>'],
   repas: ['#ffd26f', '#ff7a18', '<path d="M3.5 12.5h17a8.5 7.5 0 0 1-17 0z" fill="rgba(255,255,255,.22)"/><path d="M8 20h8"/><path d="M8.5 4.5c-1.2 1.6 1.2 2.6 0 4.5M12 3.5c-1.2 1.6 1.2 2.6 0 4.5M15.5 4.5c-1.2 1.6 1.2 2.6 0 4.5"/>'],
+  monpc: ['#3e4a5c', '#141a24', '<rect x="3.5" y="5" width="17" height="11.5" rx="1.6"/><path d="M1.8 19.5h20.4"/><path d="M6.5 11.5h2.8l1.6-3.2 2.2 5.4 1.6-2.2h2.8"/>', '#34d399'],
   fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
   alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
   ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
@@ -122,7 +125,7 @@ const ICONES = {
   code: ['#2b3245', '#0b0f19', '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5-3 2.5M12 15.5h5"/>', '#22d3ee'],
   apps: ['#f093fb', '#d0367a', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6M14 17l2.75 2.75L19.5 17"/>'],
 };
-const NOMS_COURTS = {cinema: 'Cinéma', ecam: 'Mon ECAM', site: 'Mon site', apps: 'Mes apps'};
+const NOMS_COURTS = {monpc: 'Mon PC', cinema: 'Cinéma', ecam: 'Mon ECAM', site: 'Mon site', apps: 'Mes apps'};
 function iconeApp(id) {
   const [a, b, dessin, trait] = ICONES[id] || ['#8e8e93', '#636366', '<circle cx="12" cy="12" r="6"/>'];
   return `<span class="app-ico" style="background:linear-gradient(145deg,${a},${b})"><svg viewBox="0 0 24 24" fill="none" stroke="${trait || '#fff'}"
@@ -1060,6 +1063,102 @@ async function widgetMeteo() {
       <span class="wm-t"><b>${deg(c.temperature_2m)}</b><small>${esc(l.nom)} · ↓${deg(d.daily.temperature_2m_min[0])} ↑${deg(d.daily.temperature_2m_max[0])}</small></span>
       <span class="wm-c">${esc(conseilsMeteo(d)[0].join(' '))}</span>`;
   } catch (e) { w.innerHTML = '<span class="wm-c">🌡️ Météo indisponible</span>'; }
+}
+
+// ------------------------------------------------------------------ MON PC (tableau de bord du PC portable, via Transfert Express)
+let PC_ETEINDRE = 0;   // heure de la demande d'extinction (pour proposer « Annuler »)
+const octets = n => n >= 1e12 ? (n / 1e12).toFixed(1) + ' To' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' Go' : n >= 1e6 ? (n / 1e6).toFixed(0) + ' Mo' : Math.round(n / 1e3) + ' ko';
+const debit = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' Mo/s' : n >= 1e3 ? Math.round(n / 1e3) + ' ko/s' : Math.round(n) + ' o/s';
+function dureeDepuis(s) { const m = Math.floor(s / 60), h = Math.floor(m / 60), j = Math.floor(h / 24);
+  return j ? `${j} j ${h % 24} h` : h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; }
+function jauge(pct, couleur, centre, sous) {
+  const p = Math.max(0, Math.min(100, pct || 0)), c = 2 * Math.PI * 34;
+  return `<svg class="jauge-ronde" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" class="fond-j"/>
+    <circle cx="40" cy="40" r="34" stroke="${couleur}" stroke-dasharray="${c * p / 100} ${c}" transform="rotate(-90 40 40)"/>
+    <text x="40" y="${sous ? 40 : 46}" text-anchor="middle" class="t1">${centre}</text>${sous ? `<text x="40" y="56" text-anchor="middle" class="t2">${sous}</text>` : ''}</svg>`;
+}
+const couleurPct = p => p >= 90 ? '#ff453a' : p >= 70 ? '#ff9f0a' : '#30d158';
+function courbe(vals) {
+  if (!vals || vals.length < 2) return '<div class="note" style="margin:6px 0 0">La courbe apparaît après quelques secondes.</div>';
+  const w = 300, h = 54, pts = vals.map((v, i) => `${(i / (vals.length - 1) * w).toFixed(1)},${(h - v / 100 * h).toFixed(1)}`).join(' ');
+  return `<svg class="courbe" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="0,${h} ${pts} ${w},${h}" class="aire"/><polyline points="${pts}" class="ligne-c"/></svg>`;
+}
+
+async function vueMonPC() {
+  const zone = $('#vue');
+  zone.innerHTML = '<div class="vide">Connexion au PC…</div>';
+  const charger = async () => {
+    let d;
+    try {
+      const r = await teFetch('/api/systeme', {timeout: 8000});
+      d = await r.json();
+    } catch (e) {
+      const vieux = /Erreur 404/.test(e.message);
+      zone.innerHTML = `<div class="carte pc-hs"><span class="point ko"></span><div><b>${vieux ? 'Transfert Express à mettre à jour' : 'PC injoignable'}</b>
+        <small>${vieux ? 'Remplace le dossier Transfert Express par la version 2.4, puis relance-le.' : 'PC éteint, en veille, ou serveur Transfert Express arrêté.'}</small></div></div>
+        <button class="btn sec plein" id="pc-re">Réessayer</button>`;
+      $('#pc-re').onclick = vueMonPC;
+      return;
+    }
+    if (d.erreur) { zone.innerHTML = `<div class="carte vide">${esc(d.erreur)}</div>`; return; }
+    const b = d.batterie, g = d.gpu, c = d.cpu;
+    const garderScroll = window.scrollY;
+    zone.innerHTML = `
+      <div class="carte pc-tete"><span class="point ok"></span><div><b>${esc(d.nom)}</b><small>${esc(d.systeme)} · allumé depuis ${dureeDepuis(d.maintenant - d.demarre)}</small></div></div>
+      <div class="pc-jauges">
+        <div class="carte">${jauge(c.pct, couleurPct(c.pct), Math.round(c.pct) + '%')}<b>Processeur</b><small>${c.coeurs} cœurs${c.freq ? ' · ' + (c.freq / 1000).toFixed(1) + ' GHz' : ''}${c.temp != null ? ' · ' + c.temp + '°' : ''}</small></div>
+        <div class="carte">${jauge(d.ram.pct, couleurPct(d.ram.pct), Math.round(d.ram.pct) + '%')}<b>Mémoire</b><small>${octets(d.ram.utilise)} / ${octets(d.ram.total)}</small></div>
+        ${b ? `<div class="carte">${jauge(b.pct, b.pct <= 20 ? '#ff453a' : b.pct <= 40 ? '#ff9f0a' : '#30d158', b.pct + '%', b.secteur ? '⚡' : '')}<b>Batterie</b>
+          <small>${b.secteur ? (b.pct >= 99 ? 'Chargée' : 'En charge') : b.reste_min != null ? 'Reste ' + dureeDepuis(b.reste_min * 60) : 'Sur batterie'}</small></div>` : ''}
+        ${g ? `<div class="carte">${jauge(g.util, couleurPct(g.util), Math.round(g.util) + '%', g.temp + '°')}<b>Carte graphique</b><small>${esc(g.nom.replace(/NVIDIA GeForce /, ''))}</small></div>` : ''}
+      </div>
+      <div class="carte"><div class="pc-titre"><b>Processeur · 5 dernières minutes</b><small>${Math.round(c.pct)} %</small></div>${courbe(c.histo)}</div>
+      <h2>Disques</h2>
+      <div class="carte">${d.disques.map(x => `<div class="pc-disque"><div class="pc-titre"><b>${esc(x.nom)}</b><small>${octets(x.libre)} libres sur ${octets(x.total)}</small></div>
+        <div class="pc-barre"><i style="width:${x.pct}%;background:${couleurPct(x.pct)}"></i></div></div>`).join('')}</div>
+      <h2>Réseau</h2>
+      <div class="carte pc-reseau">
+        <div><small>Connexion</small><b>${d.reseau.wifi ? '📶 ' + esc(d.reseau.wifi) : '🔌 Câble ou autre'}</b></div>
+        <div><small>Adresse locale</small><b>${esc(d.reseau.ip || '—')}</b></div>
+        <div><small>↓ Réception</small><b>${debit(d.reseau.descendant)}</b></div>
+        <div><small>↑ Envoi</small><b>${debit(d.reseau.montant)}</b></div>
+      </div>
+      <h2>Programmes qui consomment le plus</h2>
+      <div class="liste">${d.programmes.map(p => `<div class="rangee"><span class="txt"><span>${esc(p.nom)}<small>${octets(p.ram)} de mémoire</small></span>
+        <span class="pc-cpu" style="color:${couleurPct(p.cpu * 2)}">${p.cpu.toFixed(1)} %</span></span></div>`).join('')}</div>
+      <h2>Actions à distance</h2>
+      <div class="pc-actions">
+        <button class="btn sec" data-a="verrouiller">🔒 Verrouiller</button>
+        <button class="btn sec" data-a="veille">💤 Veille</button>
+        <button class="btn danger" data-a="eteindre">⏻ Éteindre</button>
+      </div>
+      ${Date.now() - PC_ETEINDRE < 70e3 ? '<button class="btn plein" data-a="annuler" style="margin-top:8px">✋ Annuler l\'extinction</button>' : '<button class="lien" data-a="annuler">Annuler une extinction en cours</button>'}
+      <p class="note">${d.alertes_ntfy ? '🔔 Alertes ntfy activées : batterie sous 20 %, disque plein à 90 %, processeur à 100 % pendant 5 min.'
+        : '🔕 Alertes ntfy désactivées : dans le config.json de Transfert Express, mets ton sujet ntfy dans "ntfy", puis relance le serveur.'}</p>
+      <p class="source">Actualisé toutes les 5 secondes · ${new Date().toLocaleTimeString('fr-FR')}</p>`;
+    window.scrollTo(0, garderScroll);
+    zone.querySelectorAll('[data-a]').forEach(bt => bt.onclick = () => actionPC(bt.dataset.a));
+  };
+  await charger();
+  clearInterval(minuteur);
+  minuteur = setInterval(() => { if (!document.hidden && location.hash === '#monpc' && !$('#pc-confirme')) charger(); }, 5000);
+}
+
+async function actionPC(nom) {
+  const textes = {verrouiller: ['Verrouiller la session du PC ?', 'Verrouiller'], veille: ['Mettre le PC en veille ?', 'Mettre en veille'],
+    eteindre: ['Éteindre le PC ? Il s\'éteindra dans 60 secondes (tu pourras annuler).', 'Éteindre'], annuler: null};
+  if (textes[nom] && !confirm(textes[nom][0])) return;
+  const c = await te();
+  try {
+    const r = await fetch(c.base + '/api/action', {method: 'POST', headers: {'X-Cle': c.cle, 'Content-Type': 'application/json'}, body: JSON.stringify({action: nom})});
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404) throw new Error('Mets à jour Transfert Express (version 2.4)');
+    if (!r.ok || !j.ok) throw new Error(j.message || j.erreur || 'Erreur ' + r.status);
+    if (nom === 'eteindre') PC_ETEINDRE = Date.now();
+    if (nom === 'annuler') PC_ETEINDRE = 0;
+    toast(j.message + ' ✓');
+  } catch (e) { toast(e.message === 'Load failed' || e.message === 'Failed to fetch' ? 'PC injoignable' : e.message, true); }
+  if (location.hash === '#monpc') vueMonPC();
 }
 
 // ------------------------------------------------------------------ FICHIERS (mini cloud : iPhone + PC)

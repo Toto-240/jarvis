@@ -10,6 +10,7 @@ Lancer :  py transfert_express.py        (avec fenêtre, pour voir la clé)
           pythonw transfert_express.py   (en arrière-plan)
 """
 import hmac
+import io
 import html
 import json
 import mimetypes
@@ -26,7 +27,10 @@ from datetime import datetime
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.3"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import systeme  # noqa: E402  état du PC pour Jarvis (Mon PC)
+
+VERSION = "2.4"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 FICHIER_CONFIG = os.path.join(DOSSIER, "config.json")
 DOSSIER_RECUS = os.path.join(DOSSIER, "Transferts")
@@ -40,7 +44,8 @@ VERROU = threading.Lock()
 # ------------------------------------------------------------------ config
 def charger_config():
     cfg = {"cle": "", "port": 8765, "adresse_publique": "https://transfert.tom-paret.com",
-           "nom_pc": "PC", "dossier_cloud": "", "appareil_defaut": "iPhone Tom"}
+           "nom_pc": "PC", "dossier_cloud": "", "appareil_defaut": "iPhone Tom",
+           "ntfy": ""}   # sujet ntfy pour les alertes du PC (batterie, disque, processeur) ; vide = pas d'alerte
     try:
         with open(FICHIER_CONFIG, encoding="utf-8") as f:
             cfg.update(json.load(f))
@@ -474,6 +479,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     "codes": [{"code": c[:4] + "-" + c[4:], "expire": int(v["expire"]), "utilise": v["utilise"]}
                               for c, v in INVITES.items()],
                     "sessions": len(SESSIONS)})
+        if chemin == "/api/systeme":   # tableau de bord « Mon PC » de Jarvis
+            if inv:
+                return self.interdit_invite()
+            return self.repondre_json(systeme.etat())
         if chemin == "/api/devices":
             return self.repondre_json({"appareils": liste_appareils(lire_index())})
         if chemin == "/api/latest":
@@ -506,6 +515,18 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 pass
             return self.refuser()
         inv = self.invite()
+        if chemin == "/api/action":   # verrouiller / veille / éteindre / annuler : clé exigée, même depuis le Wi-Fi
+            corps = io.BytesIO()
+            try:
+                self.lire_corps_vers(corps)
+                nom = json.loads(corps.getvalue() or b"{}").get("action", "")
+            except Exception:
+                nom = ""
+            if inv or not hmac.compare_digest(self.cle_donnee().encode(), CFG["cle"].encode()):
+                return self.repondre_json({"erreur": "action réservée au propriétaire (clé nécessaire)"}, 403)
+            ok, msg = systeme.action(nom)
+            journal(f"ACTION  {nom}  {self.ip()}  {'ok' if ok else 'échec'}")
+            return self.repondre_json({"ok": ok, "message": msg}, 200 if ok else 400)
         if chemin == "/api/invite":
             self.lire_corps_vers(open(os.devnull, "wb"))
             if inv:
@@ -851,6 +872,7 @@ def main():
         print(f"Le port {port} est déjà utilisé : Transfert Express tourne sans doute déjà.")
         return
     serveur.daemon_threads = True
+    systeme.demarrer(CFG)
     if sys.stdout:
         print("=" * 64)
         print(f" Transfert Express {VERSION} — prêt")
