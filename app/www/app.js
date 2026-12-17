@@ -1087,12 +1087,15 @@ function courbe(vals) {
 async function vueMonPC() {
   const zone = $('#vue');
   zone.innerHTML = '<div class="vide">Connexion au PC…</div>';
+  const ici = () => location.hash === '#monpc';
   const charger = async () => {
     let d;
     try {
       const r = await teFetch('/api/systeme', {timeout: 8000});
       d = await r.json();
+      if (!ici()) return;   // on a quitté Mon PC pendant le chargement : ne rien réafficher
     } catch (e) {
+      if (!ici()) return;
       const vieux = /Erreur 404/.test(e.message);
       zone.innerHTML = `<div class="carte pc-hs"><span class="point ko"></span><div><b>${vieux ? 'Transfert Express à mettre à jour' : 'PC injoignable'}</b>
         <small>${vieux ? 'Remplace le dossier Transfert Express par la version 2.4, puis relance-le.' : 'PC éteint, en veille, ou serveur Transfert Express arrêté.'}</small></div></div>
@@ -1140,8 +1143,9 @@ async function vueMonPC() {
     zone.querySelectorAll('[data-a]').forEach(bt => bt.onclick = () => actionPC(bt.dataset.a));
   };
   await charger();
+  if (!ici()) return;
   clearInterval(minuteur);
-  minuteur = setInterval(() => { if (!document.hidden && location.hash === '#monpc' && !$('#pc-confirme')) charger(); }, 5000);
+  minuteur = setInterval(() => { if (!ici()) { clearInterval(minuteur); return; } if (!document.hidden) charger(); }, 5000);
 }
 
 async function actionPC(nom) {
