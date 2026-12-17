@@ -214,3 +214,62 @@ label.champ{display:block;margin:12px 2px 6px;color:var(--doux);font-size:13px}
 /* page du film */
 .jour-bloc{margin-bottom:18px}
 .jour-bloc h4{font-size:17px;margin:0 0 2px;text-transform:capitalize}
+
+/* ===== Météo ===== */
+.w-meteo{width:100%;border:0;border-radius:18px;padding:14px 16px;margin:0 0 12px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;
+  column-gap:12px;align-items:center;text-align:left;color:#fff;background:linear-gradient(160deg,#3a5878,#5f7f9e);cursor:pointer}
+.w-meteo .wm-e{font-size:36px;grid-row:1/3;line-height:1}
+.w-meteo .wm-t b{font-size:26px;font-weight:600;margin-right:8px}
+.w-meteo .wm-t small{font-size:13px;opacity:.85}
+.w-meteo .wm-c{font-size:13px;opacity:.95;grid-column:2}
+.meteo-cherche{position:relative;margin-bottom:10px}
+.meteo-cherche input{width:100%;border:0;border-radius:10px;background:var(--carte);padding:10px 12px;font-size:16px;color:var(--texte);outline:none}
+.m-res{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--carte);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden;max-height:320px;overflow-y:auto}
+.m-res button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;border-bottom:1px solid var(--sep);color:var(--texte);cursor:pointer}
+.m-res button small{display:block;color:var(--doux);font-size:12px}
+.m-hero{border-radius:20px;padding:18px 18px 16px;color:#fff;text-align:center;margin-bottom:12px}
+.m-lieu{font-size:15px;font-weight:600;opacity:.9}
+.m-temp{font-size:64px;font-weight:300;line-height:1.05;letter-spacing:-2px}
+.m-ciel{font-size:16px;font-weight:500}
+.m-minmax{font-size:13px;opacity:.85;margin-top:2px}
+.m-conseils div{display:flex;gap:10px;align-items:center;font-size:15px;padding:3px 0}
+.m-conseils span{font-size:18px;width:24px;text-align:center}
+.m-pluie b{font-size:14px;font-weight:600}
+.m-barres{display:flex;align-items:flex-end;gap:4px;height:38px;margin-top:10px}
+.m-barres span{flex:1;background:var(--carte2);border-radius:3px 3px 0 0;min-height:3px}
+.m-barres span.on{background:#32ade6}
+.m-axe{display:flex;justify-content:space-between;color:var(--doux);margin-top:3px}
+.m-axe small{font-size:11px}
+.m-heure{flex:none;min-width:56px;background:var(--carte);border-radius:14px;padding:9px 6px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.m-heure.now{background:var(--accent-fond)}
+.m-heure small{font-size:12px;color:var(--doux)}
+.m-heure small.pp{font-size:10px;color:#32ade6}
+.m-heure .e{font-size:22px}
+.m-heure b{font-size:16px;font-weight:600}
+.m-jours{padding:4px 14px}
+.m-jour{display:grid;grid-template-columns:88px 26px 34px 32px 1fr 32px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--sep);font-size:15px}
+.m-jour:last-child{border-bottom:0}
+.m-jour .n{text-transform:capitalize}
+.m-jour .pp{font-size:11px;color:#32ade6}
+.m-jour .mn{color:var(--doux);text-align:right}
+.m-jour .mx{text-align:right;font-weight:600}
+.m-jour .tb{position:relative;height:5px;border-radius:3px;background:var(--carte2)}
+.m-jour .tb i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#64d2ff,#ffd60a,#ff9f0a)}
+.m-details{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-details .carte{margin:0;display:flex;flex-direction:column;gap:2px}
+.m-details small{font-size:12px;color:var(--doux)}
+.m-details b{font-size:20px;font-weight:600}
+.m-prochaine{font-size:13px;color:var(--doux)}
+.m-prochaine b{color:var(--texte);font-size:16px}
+.m-form{display:flex;flex-direction:column;gap:10px}
+.m-ligne{display:flex;justify-content:space-between;align-items:center;font-size:16px}
+.m-ligne input[type=checkbox],.m-regle input[type=checkbox]{width:22px;height:22px}
+.m-form input[type=time],.m-form input[type=date]{background:var(--carte2);border:0;border-radius:8px;padding:6px 8px;font-size:16px;color:var(--texte)}
+.m-jours-sel{display:flex;gap:6px}
+.m-jours-sel button{flex:1;border:0;border-radius:8px;padding:8px 0;background:var(--carte2);color:var(--doux);font-weight:600;cursor:pointer}
+.m-jours-sel button.on{background:var(--accent);color:#fff}
+.m-regle{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--sep)}
+.m-regle input[type=date]{flex:1;min-width:120px}
+.m-regle .mini{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--doux)}
+.m-regle .suppr{border:0;background:none;color:var(--erreur);font-size:16px;margin-left:auto;cursor:pointer}
+.aide-jeton ol{margin:8px 0 0 18px;padding:0;font-size:14px;line-height:1.5}

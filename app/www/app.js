@@ -63,6 +63,8 @@ const SVG = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" st
 const MINI_APPS = [
   {id: 'transfert', nom: 'Transfert', desc: "Entre l'iPhone et le PC", coul: '#007aff',
    ico: SVG('<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>')},
+  {id: 'meteo', nom: 'Météo', desc: 'Charly, Tassin, Lyon… et notification du matin', coul: '#32ade6',
+   ico: SVG('<circle cx="9" cy="9" r="3.2"/><path d="M9 2.5v1.3M3.2 9H2M4.5 4.5l.9.9M13.5 4.5l-.9.9"/><path d="M8 19h9a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6 1.3A2.9 2.9 0 0 0 8 19z"/>')},
   {id: 'cinema', nom: 'Mon cinéma', desc: 'Séances Pathé Lyon et CGR Brignais', coul: '#ff2d55',
    ico: SVG('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
@@ -87,13 +89,13 @@ $('#btn-reglages').onclick = () => aller('#reglages');
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
   const [route, arg] = location.hash.replace('#', '').split('/');
-  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance,
+  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
                 code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
-  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film',
+  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
@@ -110,10 +112,11 @@ async function vueAccueil() {
   const petiteIco = (a, c) => a.ico.replace(/stroke="#fff"/g, `stroke="${c}"`).replace(/fill="#fff"/g, `fill="${c}"`).replace('width="20" height="20"', 'width="16" height="16"');
   $('#vue').innerHTML = `
     <div class="salut"><span>${jour}</span><b>${salut}, Tom</b></div>
+    <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
     <div class="widgets">
-      <button class="widget" id="w-te"><div class="w-tete" style="color:#007aff">${petiteIco(MINI_APPS[0], '#007aff')} Transfert</div>
+      <button class="widget" id="w-te"><div class="w-tete" style="color:#007aff">${petiteIco(MINI_APPS.find(a => a.id === 'transfert'), '#007aff')} Transfert</div>
         <div class="gros" id="w-te-n">–</div><div class="petit-txt" id="w-te-t">Connexion au PC…</div></button>
-      <button class="widget" id="w-cine"><div class="w-tete" style="color:#ff2d55">${petiteIco(MINI_APPS[1], '#ff2d55')} Mon cinéma</div>
+      <button class="widget" id="w-cine"><div class="w-tete" style="color:#ff2d55">${petiteIco(MINI_APPS.find(a => a.id === 'cinema'), '#ff2d55')} Mon cinéma</div>
         <div class="gros" style="font-size:30px">🍿</div><div class="petit-txt">Les séances<br>du jour</div></button>
     </div>
     <div id="rappels"></div>
@@ -128,6 +131,8 @@ async function vueAccueil() {
   });
   $('#w-te').onclick = () => aller('#transfert');
   $('#w-cine').onclick = () => aller('#cinema');
+  $('#w-meteo').onclick = () => aller('#meteo');
+  widgetMeteo();
   // widget Transfert
   try {
     const n = await nouveauxTransferts();
@@ -709,6 +714,295 @@ async function vueAlternance() {
     await Stock.ecrire('alt_vus', [...v].slice(-3000)); vueAlternance();
   };
   $('#maj-alt').onclick = async e => { e.preventDefault(); try { await chargerAlternance(true); toast('Offres à jour ✓'); } catch (x) { toast(x.message, true); } vueAlternance(); };
+}
+
+// ------------------------------------------------------------------ MÉTÉO (Open-Meteo, modèle Météo-France)
+const LIEUX_FAV = [
+  {nom: 'Charly', lat: 45.6497, lon: 4.7944},
+  {nom: 'Tassin-la-Demi-Lune', lat: 45.7640, lon: 4.7800},
+  {nom: 'Lyon (ECAM)', lat: 45.7614, lon: 4.8240},
+];
+const METEO_CODES = {0: ['Ciel dégagé', '☀️', '🌙'], 1: ['Peu nuageux', '🌤️', '🌙'], 2: ['Partiellement nuageux', '⛅', '☁️'], 3: ['Couvert', '☁️', '☁️'],
+  45: ['Brouillard', '🌫️'], 48: ['Brouillard givrant', '🌫️'], 51: ['Bruine légère', '🌦️', '🌧️'], 53: ['Bruine', '🌦️', '🌧️'], 55: ['Bruine forte', '🌧️'],
+  56: ['Bruine verglaçante', '🌧️'], 57: ['Bruine verglaçante', '🌧️'], 61: ['Pluie faible', '🌦️', '🌧️'], 63: ['Pluie', '🌧️'], 65: ['Forte pluie', '🌧️'],
+  66: ['Pluie verglaçante', '🌧️'], 67: ['Pluie verglaçante', '🌧️'], 71: ['Neige faible', '🌨️'], 73: ['Neige', '🌨️'], 75: ['Forte neige', '❄️'],
+  77: ['Grains de neige', '🌨️'], 80: ['Averses', '🌦️', '🌧️'], 81: ['Averses', '🌧️'], 82: ['Fortes averses', '⛈️'], 85: ['Averses de neige', '🌨️'],
+  86: ['Averses de neige', '❄️'], 95: ['Orage', '⛈️'], 96: ['Orage et grêle', '⛈️'], 99: ['Orage et grêle', '⛈️']};
+const meteoTxt = c => (METEO_CODES[c] || ['—'])[0];
+const meteoEmo = (c, jour = 1) => { const m = METEO_CODES[c] || ['', '🌡️']; return (!jour && m[2]) || m[1]; };
+const deg = v => v == null ? '–' : Math.round(v) + '°';
+
+async function lieuMeteo() { return await Stock.lire('meteo_lieu', LIEUX_FAV[2]); }
+
+async function chargerMeteo(l, forcer) {
+  const cle = `meteo_${l.lat.toFixed(3)}_${l.lon.toFixed(3)}`;
+  const cache = await Stock.lire(cle, null);
+  if (cache && !forcer && Date.now() - cache.t < 15 * 60e3) return cache.d;
+  const base = {latitude: l.lat, longitude: l.lon, timezone: 'Europe/Paris', forecast_days: 8,
+    current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,relative_humidity_2m,precipitation',
+    hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_gusts_10m_max',
+    minutely_15: 'precipitation', forecast_minutely_15: 12};
+  let d = null;
+  for (const modele of ['meteofrance_seamless', '']) {
+    const q = new URLSearchParams(Object.assign({}, base, modele ? {models: modele} : {}));
+    try { const r = await fetch('https://api.open-meteo.com/v1/forecast?' + q); if (r.ok) { d = await r.json(); break; } } catch (e) {}
+  }
+  if (!d) { if (cache) return cache.d; throw new Error('Météo indisponible (pas de connexion ?)'); }
+  try {
+    const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${l.lat}&longitude=${l.lon}&current=european_aqi&timezone=Europe%2FParis`);
+    if (r.ok) d.air = (await r.json()).current?.european_aqi;
+  } catch (e) {}
+  await Stock.ecrire(cle, {t: Date.now(), d});
+  return d;
+}
+
+function conseilsMeteo(d) {
+  const out = [], h = d.hourly, now = new Date();
+  const idx = h.time.map((t, i) => [new Date(t), i])
+    .filter(([t]) => t.toDateString() === now.toDateString() && t >= new Date(now.getTime() - 3600e3) && t.getHours() <= 21);
+  const pluie = idx.find(([, i]) => (h.precipitation_probability[i] ?? 0) >= 50 || (h.precipitation[i] ?? 0) >= 0.3);
+  const code = d.daily.weather_code[0];
+  if (pluie) out.push(['☔', pluie[0].getHours() <= now.getHours() ? 'Il pleut en ce moment → parapluie' : `Pluie vers ${pluie[0].getHours()} h → prends un parapluie`]);
+  if ([71, 73, 75, 77, 85, 86].includes(code)) out.push(['❄️', 'Neige prévue → chaussures qui accrochent']);
+  const ress = d.current.apparent_temperature;
+  if (ress <= 1) out.push(['🧣', `${Math.round(ress)}° ressentis → grosse veste${ress <= 0 ? ', verglas possible' : ''}`]);
+  else if (ress <= 8) out.push(['🧥', 'Frais → prends une veste']);
+  if ((d.daily.wind_gusts_10m_max?.[0] ?? 0) >= 60) out.push(['💨', `Rafales jusqu'à ${Math.round(d.daily.wind_gusts_10m_max[0])} km/h`]);
+  if ((d.daily.uv_index_max?.[0] ?? 0) >= 6) out.push(['😎', 'UV forts → lunettes et crème']);
+  if (!out.length) out.push(['👍', 'Rien de spécial, bonne journée']);
+  return out;
+}
+
+function pluieUneHeure(d) {
+  const m = d.minutely_15; if (!m?.time) return null;
+  const now = Date.now();
+  const pts = m.time.map((t, i) => ({t: new Date(t), p: m.precipitation[i] ?? 0})).filter(x => x.t.getTime() >= now - 15 * 60e3).slice(0, 8);
+  if (!pts.length) return null;
+  const pleut = pts[0].p >= 0.1, idx = pts.findIndex(x => (x.p >= 0.1) !== pleut);
+  const dans = idx < 0 ? null : Math.max(0, Math.round((pts[idx].t - now) / 60e3));
+  const txt = pleut ? (dans == null ? 'Pluie pendant les 2 prochaines heures' : `Pluie, fin dans ${dans} min`)
+    : (dans == null ? 'Pas de pluie dans les 2 prochaines heures' : `Pluie dans ${dans} min`);
+  return {txt, pts, pleut: pleut || dans != null};
+}
+
+function fondMeteo(code, jour) {
+  if (!jour) return 'linear-gradient(160deg,#0b1430,#1d2b5a)';
+  if (code <= 1) return 'linear-gradient(160deg,#2f80ed,#56ccf2)';
+  if (code <= 3 || code === 45 || code === 48) return 'linear-gradient(160deg,#5b6b82,#8fa1b8)';
+  if (code >= 95) return 'linear-gradient(160deg,#2c2f4a,#5b4f7c)';
+  if (code >= 71 && code <= 86 && ![80, 81, 82].includes(code)) return 'linear-gradient(160deg,#7f9cc0,#c9d8ea)';
+  return 'linear-gradient(160deg,#3a5878,#5f7f9e)';
+}
+
+async function vueMeteo() {
+  const zone = $('#vue');
+  const l = await lieuMeteo();
+  const favs = LIEUX_FAV.some(f => f.nom === l.nom) ? LIEUX_FAV : [...LIEUX_FAV, l];
+  zone.innerHTML = `
+    <div class="meteo-cherche"><input id="m-q" type="search" placeholder="Chercher une ville…" autocomplete="off" enterkeyhint="search"><div id="m-res" class="m-res" hidden></div></div>
+    <div class="defile">${favs.map(f => `<button class="puce${f.nom === l.nom ? ' on' : ''}" data-lieu='${esc(JSON.stringify(f))}'>${esc(f.nom)}</button>`).join('')}</div>
+    <div id="m-corps"><div class="vide">Chargement de la météo…</div></div>`;
+  zone.querySelectorAll('[data-lieu]').forEach(b => b.onclick = async () => { await Stock.ecrire('meteo_lieu', JSON.parse(b.dataset.lieu)); vueMeteo(); });
+  // recherche de ville
+  let t;
+  $('#m-q').oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const q = $('#m-q').value.trim(), res = $('#m-res');
+    if (q.length < 2) { res.hidden = true; return; }
+    try {
+      const r = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=fr`)).json();
+      const villes = r.results || [];
+      res.innerHTML = villes.length ? villes.map(v => `<button data-v='${esc(JSON.stringify({nom: v.name, lat: v.latitude, lon: v.longitude}))}'>
+        <b>${esc(v.name)}</b><small>${esc([v.postcodes?.[0], v.admin2 || v.admin1, v.country].filter(Boolean).join(' · '))}</small></button>`).join('')
+        : '<div class="vide" style="padding:12px">Aucune ville trouvée</div>';
+      res.hidden = false;
+      res.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { await Stock.ecrire('meteo_lieu', JSON.parse(b.dataset.v)); vueMeteo(); });
+    } catch (e) { res.innerHTML = '<div class="vide" style="padding:12px">Pas de connexion</div>'; res.hidden = false; }
+  }, 300); };
+  let d;
+  try { d = await chargerMeteo(l, false); }
+  catch (e) { $('#m-corps').innerHTML = `<div class="carte vide">${esc(e.message)}</div>`; return; }
+  const c = d.current, dy = d.daily, h = d.hourly;
+  const now = new Date();
+  const i0 = Math.max(0, h.time.findIndex(x => new Date(x) > new Date(now.getTime() - 3600e3)));
+  const heures = h.time.slice(i0, i0 + 25).map((x, k) => ({t: new Date(x), i: i0 + k}));
+  const p1 = pluieUneHeure(d);
+  const tmin = Math.min(...dy.temperature_2m_min.slice(0, 7)), tmax = Math.max(...dy.temperature_2m_max.slice(0, 7));
+  const hm = s => s ? new Date(s).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) : '–';
+  const aqi = d.air == null ? null : d.air <= 20 ? ['Très bonne', '#30d158'] : d.air <= 40 ? ['Bonne', '#30d158'] : d.air <= 60 ? ['Moyenne', '#ffd60a']
+    : d.air <= 80 ? ['Médiocre', '#ff9f0a'] : ['Mauvaise', '#ff453a'];
+  $('#m-corps').innerHTML = `
+    <div class="m-hero" style="background:${fondMeteo(c.weather_code, c.is_day)}">
+      <div class="m-lieu">${esc(l.nom)}</div>
+      <div class="m-temp">${deg(c.temperature_2m)}</div>
+      <div class="m-ciel">${meteoEmo(c.weather_code, c.is_day)} ${esc(meteoTxt(c.weather_code))}</div>
+      <div class="m-minmax">Ressenti ${deg(c.apparent_temperature)} · ↓ ${deg(dy.temperature_2m_min[0])} ↑ ${deg(dy.temperature_2m_max[0])}</div>
+    </div>
+    <div class="carte m-conseils">${conseilsMeteo(d).map(([e, t]) => `<div><span>${e}</span>${esc(t)}</div>`).join('')}</div>
+    ${p1 ? `<div class="carte m-pluie"><b>${p1.pleut ? '🌧️' : '🌂'} ${esc(p1.txt)}</b>
+      <div class="m-barres">${p1.pts.map(x => `<span style="height:${Math.min(100, 8 + x.p * 40)}%" class="${x.p >= 0.1 ? 'on' : ''}"></span>`).join('')}</div>
+      <div class="m-axe"><small>maint.</small><small>+1 h</small><small>+2 h</small></div></div>` : ''}
+    <h2>Heure par heure</h2>
+    <div class="rail">${heures.map(({t, i}, k) => `<div class="m-heure${k === 0 ? ' now' : ''}"><small>${k === 0 ? 'Maint.' : t.getHours() + ' h'}</small>
+      <span class="e">${meteoEmo(h.weather_code[i], h.is_day[i])}</span><b>${deg(h.temperature_2m[i])}</b>
+      <small class="pp">${(h.precipitation_probability[i] ?? 0) >= 20 ? '💧' + h.precipitation_probability[i] + '%' : '&nbsp;'}</small></div>`).join('')}</div>
+    <h2>7 jours</h2>
+    <div class="carte m-jours">${dy.time.slice(0, 7).map((j, k) => {
+      const a = dy.temperature_2m_min[k], b = dy.temperature_2m_max[k];
+      const g = (a - tmin) / Math.max(1, tmax - tmin) * 100, w = (b - a) / Math.max(1, tmax - tmin) * 100;
+      return `<div class="m-jour"><span class="n">${k === 0 ? "Aujourd'hui" : new Date(j + 'T12:00').toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric'})}</span>
+        <span class="e">${meteoEmo(dy.weather_code[k])}</span><span class="pp">${(dy.precipitation_probability_max[k] ?? 0) >= 20 ? dy.precipitation_probability_max[k] + '%' : ''}</span>
+        <span class="mn">${deg(a)}</span><span class="tb"><i style="left:${g}%;width:${Math.max(4, w)}%"></i></span><span class="mx">${deg(b)}</span></div>`; }).join('')}</div>
+    <h2>Détails</h2>
+    <div class="m-details">
+      <div class="carte"><small>💨 Vent</small><b>${Math.round(c.wind_speed_10m)} km/h</b><small>rafales ${Math.round(c.wind_gusts_10m)} km/h</small></div>
+      <div class="carte"><small>☀️ UV max</small><b>${Math.round(dy.uv_index_max[0] ?? 0)}</b><small>${(dy.uv_index_max[0] ?? 0) >= 6 ? 'fort' : (dy.uv_index_max[0] ?? 0) >= 3 ? 'modéré' : 'faible'}</small></div>
+      <div class="carte"><small>💧 Humidité</small><b>${Math.round(c.relative_humidity_2m)} %</b><small>&nbsp;</small></div>
+      <div class="carte"><small>🌅 Soleil</small><b>${hm(dy.sunrise[0])}</b><small>coucher ${hm(dy.sunset[0])}</small></div>
+      ${aqi ? `<div class="carte"><small>🌿 Air</small><b style="color:${aqi[1]}">${aqi[0]}</b><small>indice ${Math.round(d.air)}</small></div>` : ''}
+    </div>
+    <button class="btn plein" id="m-notif" style="margin-top:18px">🔔 Notification du matin</button>
+    <p class="source">Prévisions Météo-France via Open-Meteo · ${esc(new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}))} · <a href="#" id="m-maj">Actualiser</a></p>`;
+  $('#m-notif').onclick = () => aller('#meteo-notif');
+  $('#m-maj').onclick = async e => { e.preventDefault(); try { await chargerMeteo(l, true); } catch (x) { toast(x.message, true); } vueMeteo(); };
+  requestAnimationFrame(() => zone.querySelector('.m-heure.now')?.scrollIntoView({inline: 'start', block: 'nearest'}));
+}
+
+// ---------- notification du matin (réglages lus par le robot Météo de jarvis-cine)
+const METEO_CFG_DEFAUT = {lieu: LIEUX_FAV[2], cours: {actif: true, heure: '06:45', jours: [1, 2, 3, 4, 5]},
+  weekend: {actif: false, heure: '09:30'}, vacances: [], speciaux: []};
+async function ghCine(chemin, opts = {}) {
+  const r = await reglages();
+  if (!r.gh_cine) throw new Error('Ajoute le jeton GitHub (jarvis-cine) dans les Réglages');
+  return fetch(`https://api.github.com/repos/${DEPOT_CINE}/contents/${chemin}`, Object.assign({cache: 'no-store'}, opts,
+    {headers: Object.assign({Authorization: 'Bearer ' + r.gh_cine.trim(), Accept: 'application/vnd.github+json'}, opts.headers || {})}));
+}
+const b64utf8 = s => btoa(unescape(encodeURIComponent(s)));
+const utf8b64 = s => decodeURIComponent(escape(atob(s.replace(/\s/g, ''))));
+function regleMeteo(cfg, jour) {
+  const iso = jour.toISOString ? dateLocale(jour) : jour;
+  const dj = new Date(iso + 'T12:00').getDay() || 7;
+  const s = (cfg.speciaux || []).find(x => x.date === iso); if (s) return s.actif ? [s.heure, 'jour spécial'] : null;
+  const v = (cfg.vacances || []).find(x => x.du <= iso && iso <= x.au); if (v) return v.actif ? [v.heure, 'vacances'] : null;
+  if (cfg.cours?.actif && (cfg.cours.jours || []).includes(dj)) return [cfg.cours.heure, 'jour de cours'];
+  if (dj >= 6) return cfg.weekend?.actif ? [cfg.weekend.heure, 'week-end'] : null;
+  return null;
+}
+function prochaineNotif(cfg) {
+  const maint = new Date();
+  for (let k = 0; k < 60; k++) {
+    const j = new Date(maint.getTime() + k * 864e5), r = regleMeteo(cfg, j);
+    if (!r) continue;
+    const [hh, mm] = r[0].split(':').map(Number), quand = new Date(dateLocale(j) + 'T00:00'); quand.setHours(hh, mm);
+    if (quand > maint) return `${k === 0 ? "Aujourd'hui" : k === 1 ? 'Demain' : quand.toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})} à ${r[0]} (${r[1]})`;
+  }
+  return 'Aucune dans les 60 prochains jours';
+}
+const AIDE_JETON = `<div class="carte aide-jeton"><b>🔑 Autoriser Jarvis à enregistrer (30 secondes)</b>
+  <ol><li>Sur <b>github.com</b> : ta photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b>.</li>
+  <li>Touche ton jeton de Jarvis (celui pour <b>jarvis-cine</b>).</li>
+  <li>Dans <b>Repository permissions</b> → <b>Contents</b> : passe de <i>Read-only</i> à <b>Read and write</b>.</li>
+  <li>En bas : <b>Update</b>. C'est tout : le jeton ne change pas, rien à recopier dans Jarvis.</li></ol></div>`;
+
+async function vueMeteoNotif() {
+  const zone = $('#vue');
+  zone.innerHTML = '<div class="vide">Chargement de tes réglages…</div>';
+  let cfg = JSON.parse(JSON.stringify(METEO_CFG_DEFAUT)), sha = null, erreur = null;
+  try {
+    const r = await ghCine('meteo_config.json?ref=main&t=' + Date.now());
+    if (r.ok) { const j = await r.json(); sha = j.sha; cfg = Object.assign(cfg, JSON.parse(utf8b64(j.content))); }
+    else if (r.status !== 404) erreur = r.status === 401 ? 'Jeton GitHub refusé ou expiré' : 'GitHub : erreur ' + r.status;
+  } catch (e) { erreur = e.message; }
+  const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  const lieux = [...LIEUX_FAV]; const cur = await lieuMeteo();
+  if (!lieux.some(x => x.nom === cur.nom)) lieux.push(cur);
+  if (!lieux.some(x => x.nom === cfg.lieu.nom)) lieux.push(cfg.lieu);
+  const ligne = (type, x, k) => `<div class="m-regle" data-type="${type}" data-k="${k}">
+      ${type === 'vacances' ? `<input type="date" class="du" value="${esc(x.du || '')}"><span>→</span><input type="date" class="au" value="${esc(x.au || '')}">`
+        : `<input type="date" class="date" value="${esc(x.date || '')}">`}
+      <label class="mini"><input type="checkbox" class="actif" ${x.actif ? 'checked' : ''}> notif</label>
+      <input type="time" class="heure" value="${esc(x.heure || '07:00')}" ${x.actif ? '' : 'disabled'}>
+      <button class="suppr" aria-label="Supprimer">✕</button></div>`;
+  const dessiner = () => {
+    zone.innerHTML = `
+      ${erreur ? `<div class="carte vide">${esc(erreur)}</div>` : ''}
+      <div class="carte m-prochaine">🔔 Prochaine notification<br><b id="m-proch">${esc(prochaineNotif(cfg))}</b></div>
+      <h2>Lieu</h2>
+      <div class="defile">${lieux.map((x, k) => `<button class="puce${x.nom === cfg.lieu.nom ? ' on' : ''}" data-l="${k}">${esc(x.nom)}</button>`).join('')}</div>
+      <h2>Jours de cours</h2>
+      <div class="carte m-form">
+        <label class="m-ligne"><span>Notification</span><input type="checkbox" id="c-actif" ${cfg.cours.actif ? 'checked' : ''}></label>
+        <label class="m-ligne"><span>Heure</span><input type="time" id="c-heure" value="${esc(cfg.cours.heure)}"></label>
+        <div class="m-jours-sel">${JOURS.map((j, k) => `<button class="${(cfg.cours.jours || []).includes(k + 1) ? 'on' : ''}" data-j="${k + 1}">${j}</button>`).join('')}</div>
+      </div>
+      <h2>Week-end</h2>
+      <div class="carte m-form">
+        <label class="m-ligne"><span>Notification</span><input type="checkbox" id="w-actif" ${cfg.weekend.actif ? 'checked' : ''}></label>
+        <label class="m-ligne"><span>Heure</span><input type="time" id="w-heure" value="${esc(cfg.weekend.heure)}"></label>
+      </div>
+      <h2>Vacances</h2>
+      <div class="carte m-form">${cfg.vacances.map((x, k) => ligne('vacances', x, k)).join('') || '<p class="note">Aucune période.</p>'}
+        <button class="btn sec petit" id="add-vac">+ Ajouter des vacances</button></div>
+      <h2>Jours spéciaux</h2>
+      <div class="carte m-form"><p class="note" style="margin-top:0">Une heure différente (ou pas de notification) pour un jour précis : journée chargée, sortie, examen…</p>
+        ${cfg.speciaux.map((x, k) => ligne('speciaux', x, k)).join('')}
+        <button class="btn sec petit" id="add-spe">+ Ajouter un jour</button></div>
+      <button class="btn plein" id="m-save" style="margin-top:18px">Enregistrer</button>
+      <p class="note">Priorité : jour spécial, puis vacances, puis jours de cours (les jours cochés), puis week-end. La notification arrive sur ntfy, même Jarvis fermé.</p>
+      <div id="m-aide"></div>
+      <details class="carte"><summary>🔑 Le bouton Enregistrer ne marche pas ?</summary>${AIDE_JETON.replace('<div class="carte aide-jeton">', '<div class="aide-jeton">')}</details>`;
+    const lire = () => {
+      cfg.cours = {actif: $('#c-actif').checked, heure: $('#c-heure').value || '06:45',
+        jours: [...zone.querySelectorAll('.m-jours-sel .on')].map(b => +b.dataset.j)};
+      cfg.weekend = {actif: $('#w-actif').checked, heure: $('#w-heure').value || '09:30'};
+      zone.querySelectorAll('.m-regle').forEach(r => {
+        const x = cfg[r.dataset.type][+r.dataset.k];
+        if (r.dataset.type === 'vacances') { x.du = r.querySelector('.du').value; x.au = r.querySelector('.au').value; }
+        else x.date = r.querySelector('.date').value;
+        x.actif = r.querySelector('.actif').checked; x.heure = r.querySelector('.heure').value;
+      });
+      $('#m-proch').textContent = prochaineNotif(cfg);
+    };
+    zone.oninput = zone.onchange = e => {
+      if (e.target.classList.contains('actif')) e.target.closest('.m-regle').querySelector('.heure').disabled = !e.target.checked;
+      lire();
+    };
+    zone.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lire(); cfg.lieu = lieux[+b.dataset.l]; dessiner(); });
+    zone.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { b.classList.toggle('on'); lire(); });
+    zone.querySelectorAll('.suppr').forEach(b => b.onclick = () => { lire(); const r = b.closest('.m-regle'); cfg[r.dataset.type].splice(+r.dataset.k, 1); dessiner(); });
+    $('#add-vac').onclick = () => { lire(); const a = dateLocale(); cfg.vacances.push({du: a, au: a, actif: false, heure: '10:00'}); dessiner(); };
+    $('#add-spe').onclick = () => { lire(); cfg.speciaux.push({date: dateLocale(new Date(Date.now() + 864e5)), actif: true, heure: '06:00'}); dessiner(); };
+    $('#m-save').onclick = async () => {
+      lire();
+      const mauvais = cfg.vacances.find(v => !v.du || !v.au || v.du > v.au) || cfg.speciaux.find(s => !s.date);
+      if (mauvais) return toast('Une date est vide ou à l\'envers', true);
+      const b = $('#m-save'); b.disabled = true; b.textContent = 'Enregistrement…';
+      try {
+        cfg.vacances.sort((x, y) => x.du < y.du ? -1 : 1); cfg.speciaux.sort((x, y) => x.date < y.date ? -1 : 1);
+        const r = await ghCine('meteo_config.json', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(Object.assign({message: 'Météo : réglages de la notification', branch: 'main',
+            content: b64utf8(JSON.stringify(cfg, null, 2))}, sha ? {sha} : {}))});
+        if (r.status === 403 || r.status === 404) { $('#m-aide').innerHTML = AIDE_JETON; throw new Error("Ton jeton ne peut pas encore écrire : suis l'aide ci-dessous"); }
+        if (r.status === 409 || r.status === 422) throw new Error('Réglages modifiés ailleurs : rouvre cet écran et recommence');
+        if (!r.ok) throw new Error('GitHub : erreur ' + r.status);
+        sha = (await r.json()).content.sha;
+        toast('Notification enregistrée ✓');
+      } catch (e) { toast(e.message, true); }
+      b.disabled = false; b.textContent = 'Enregistrer';
+    };
+  };
+  dessiner();
+}
+
+async function widgetMeteo() {
+  const w = $('#w-meteo'); if (!w) return;
+  try {
+    const l = await lieuMeteo(), d = await chargerMeteo(l, false), c = d.current;
+    w.style.background = fondMeteo(c.weather_code, c.is_day);
+    w.innerHTML = `<span class="wm-e">${meteoEmo(c.weather_code, c.is_day)}</span>
+      <span class="wm-t"><b>${deg(c.temperature_2m)}</b><small>${esc(l.nom)} · ↓${deg(d.daily.temperature_2m_min[0])} ↑${deg(d.daily.temperature_2m_max[0])}</small></span>
+      <span class="wm-c">${esc(conseilsMeteo(d)[0].join(' '))}</span>`;
+  } catch (e) { w.innerHTML = '<span class="wm-c">🌡️ Météo indisponible</span>'; }
 }
 
 // ------------------------------------------------------------------ FICHIERS (mini cloud : iPhone + PC)
