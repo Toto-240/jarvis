@@ -65,6 +65,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>')},
   {id: 'meteo', nom: 'Météo', desc: 'Charly, Tassin, Lyon… et notification du matin', coul: '#32ade6',
    ico: SVG('<circle cx="9" cy="9" r="3.2"/><path d="M9 2.5v1.3M3.2 9H2M4.5 4.5l.9.9M13.5 4.5l-.9.9"/><path d="M8 19h9a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6 1.3A2.9 2.9 0 0 0 8 19z"/>')},
+  {id: 'repas', nom: 'Repas', desc: 'Planning, recettes, stock et courses', coul: '#ff9f0a',
+   ico: SVG('<path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 4c-1 1.5 1 2.5 0 4M13 4c-1 1.5 1 2.5 0 4"/>')},
   {id: 'cinema', nom: 'Mon cinéma', desc: 'Séances Pathé Lyon et CGR Brignais', coul: '#ff2d55',
    ico: SVG('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
@@ -89,14 +91,14 @@ $('#btn-reglages').onclick = () => aller('#reglages');
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
   const [route, arg] = location.hash.replace('#', '').split('/');
-  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif,
+  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
                 code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
   document.body.classList.toggle('accueil', accueil);
-  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo',
+  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
@@ -111,6 +113,7 @@ const ICONES = {
   transfert: ['#00c6ff', '#0061ff', '<rect x="4" y="6" width="9" height="15" rx="2"/><path d="M7.5 18h2"/><path d="M11 9.5 19.5 3M15 3h4.5v4.5"/><path d="M13 13.5h2.5a3 3 0 0 0 3-3V10"/>'],
   meteo: ['#56ccf2', '#2f80ed', '<circle cx="9" cy="9" r="3.4"/><path d="M9 2.8v1.4M2.8 9h1.4M4.6 4.6l1 1M13.4 4.6l-1 1"/><path d="M8.5 19h8.2a3.3 3.3 0 0 0 .2-6.6 4.6 4.6 0 0 0-8.8 1.4A2.7 2.7 0 0 0 8.5 19z" fill="rgba(255,255,255,.25)"/><path d="M10 21.5l.6-1M13.5 21.5l.6-1"/>'],
   cinema: ['#ff5f6d', '#c31432', '<path d="M4 9h16v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z"/><path d="M4 9l15.2-4.4.6 2.2L4.6 11.2"/><path d="M8.2 7.8l2 2.6M12.6 6.5l2 2.6"/><path d="M10.5 13.2v4.4l3.6-2.2z" fill="#fff"/>'],
+  repas: ['#ffd26f', '#ff7a18', '<path d="M3.5 12.5h17a8.5 7.5 0 0 1-17 0z" fill="rgba(255,255,255,.22)"/><path d="M8 20h8"/><path d="M8.5 4.5c-1.2 1.6 1.2 2.6 0 4.5M12 3.5c-1.2 1.6 1.2 2.6 0 4.5M15.5 4.5c-1.2 1.6 1.2 2.6 0 4.5"/>'],
   fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
   alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
   ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
@@ -151,6 +154,8 @@ async function vueAccueil() {
   pastille('cinema', liste.filter(f => f.date && f.date >= auj && f.date <= dans7).length);
   // alternance : nouvelles offres pas encore vues
   nouvellesOffres().then(n => pastille('alternance', n)).catch(() => {});
+  // repas : articles à acheter pour les 7 prochains jours
+  repasACheter().then(n => pastille('repas', n)).catch(() => {});
   // mise à jour de Jarvis
   try {
     const maj = await verifierMiseAJour();
@@ -1315,7 +1320,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 60)});
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 36)});   // iOS : 64 au total (36 ciné + 24 repas)
   } catch (e) { console.warn('notifs', e); }
 }
 
@@ -1403,6 +1408,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   try { if (AppInfo) VERSION = (await AppInfo.getInfo()).version || VERSION; } catch (e) {}
   afficher();
   planifierNotifsCine(false);
+  rPlanifier(false);   // rappels Repas (décongélation selon le planning)
   rafraichirListeCine(false).then(n => { if (n) { toast(n > 1 ? n + ' dates de sortie ont changé' : 'Une date de sortie a changé');
     if (!location.hash) afficher(); } });
   // toucher une notification de sortie ouvre la fiche du film
