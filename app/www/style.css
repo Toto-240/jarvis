@@ -273,3 +273,30 @@ label.champ{display:block;margin:12px 2px 6px;color:var(--doux);font-size:13px}
 .m-regle .mini{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--doux)}
 .m-regle .suppr{border:0;background:none;color:var(--erreur);font-size:16px;margin-left:auto;cursor:pointer}
 .aide-jeton ol{margin:8px 0 0 18px;padding:0;font-size:14px;line-height:1.5}
+
+/* ===== Accueil : grille d'icônes façon écran d'accueil ===== */
+body.accueil{background:transparent}
+body.accueil::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(120% 60% at 110% 105%,rgba(130,80,255,.75),transparent 60%),
+    radial-gradient(90% 55% at -20% 95%,rgba(40,90,255,.7),transparent 60%),
+    radial-gradient(70% 45% at 60% -10%,rgba(30,110,255,.55),transparent 65%),
+    linear-gradient(180deg,#05070f,#0a0d24 60%,#120a2e)}
+body.accueil #barre{background:transparent;border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.accueil #barre #btn-reglages{color:#fff}
+body.accueil .salut span{color:rgba(255,255,255,.7)}
+body.accueil .salut b{color:#fff}
+body.accueil .w-meteo{background:rgba(255,255,255,.12)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.14)}
+.grille-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 8px;margin:22px 0 10px;padding:0 4px}
+.app{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.app-ico{width:62px;height:62px;border-radius:15px;display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s}
+.app-ico svg{width:32px;height:32px}
+.app:active .app-ico{transform:scale(.9);filter:brightness(.85)}
+.app-nom{font-size:12px;font-weight:500;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-badge{position:absolute;top:-6px;left:calc(50% + 20px);margin:0;min-width:22px;height:22px;border:2px solid #05060f;box-sizing:content-box}
+.maj-bandeau{width:100%;border:0;border-radius:14px;padding:11px 14px;margin:0 0 4px;color:#fff;font-size:14px;text-align:left;
+  background:rgba(52,199,89,.22);border:1px solid rgba(52,199,89,.45);cursor:pointer}
+.accueil-v{color:rgba(255,255,255,.45)!important;text-align:center;margin-top:28px}
+html:has(body.accueil){background:#05060f}
+body.accueil main,body.accueil #vue,body.accueil .vue{background:transparent!important}
+.app-ico svg{width:34px;height:34px}

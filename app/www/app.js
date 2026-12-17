@@ -95,6 +95,7 @@ async function afficher() {
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
+  document.body.classList.toggle('accueil', accueil);
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
@@ -105,68 +106,57 @@ async function afficher() {
 }
 
 // ------------------------------------------------------------------ ACCUEIL
+// icônes de l'accueil, dessinées pour Jarvis (fond dégradé + pictogramme blanc)
+const ICONES = {
+  transfert: ['#00c6ff', '#0061ff', '<rect x="4" y="6" width="9" height="15" rx="2"/><path d="M7.5 18h2"/><path d="M11 9.5 19.5 3M15 3h4.5v4.5"/><path d="M13 13.5h2.5a3 3 0 0 0 3-3V10"/>'],
+  meteo: ['#56ccf2', '#2f80ed', '<circle cx="9" cy="9" r="3.4"/><path d="M9 2.8v1.4M2.8 9h1.4M4.6 4.6l1 1M13.4 4.6l-1 1"/><path d="M8.5 19h8.2a3.3 3.3 0 0 0 .2-6.6 4.6 4.6 0 0 0-8.8 1.4A2.7 2.7 0 0 0 8.5 19z" fill="rgba(255,255,255,.25)"/><path d="M10 21.5l.6-1M13.5 21.5l.6-1"/>'],
+  cinema: ['#ff5f6d', '#c31432', '<path d="M4 9h16v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z"/><path d="M4 9l15.2-4.4.6 2.2L4.6 11.2"/><path d="M8.2 7.8l2 2.6M12.6 6.5l2 2.6"/><path d="M10.5 13.2v4.4l3.6-2.2z" fill="#fff"/>'],
+  fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
+  alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
+  ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
+  site: ['#43e97b', '#0f9b59', '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/>'],
+  code: ['#2b3245', '#0b0f19', '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5-3 2.5M12 15.5h5"/>', '#22d3ee'],
+  apps: ['#f093fb', '#d0367a', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6M14 17l2.75 2.75L19.5 17"/>'],
+};
+const NOMS_COURTS = {cinema: 'Cinéma', ecam: 'Mon ECAM', site: 'Mon site', apps: 'Mes apps'};
+function iconeApp(id) {
+  const [a, b, dessin, trait] = ICONES[id] || ['#8e8e93', '#636366', '<circle cx="12" cy="12" r="6"/>'];
+  return `<span class="app-ico" style="background:linear-gradient(145deg,${a},${b})"><svg viewBox="0 0 24 24" fill="none" stroke="${trait || '#fff'}"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${dessin}</svg></span>`;
+}
+
 async function vueAccueil() {
   const h = new Date().getHours();
   const salut = h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir';
   const jour = new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
-  const petiteIco = (a, c) => a.ico.replace(/stroke="#fff"/g, `stroke="${c}"`).replace(/fill="#fff"/g, `fill="${c}"`).replace('width="20" height="20"', 'width="16" height="16"');
   $('#vue').innerHTML = `
     <div class="salut"><span>${jour}</span><b>${salut}, Tom</b></div>
     <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
-    <div class="widgets">
-      <button class="widget" id="w-te"><div class="w-tete" style="color:#007aff">${petiteIco(MINI_APPS.find(a => a.id === 'transfert'), '#007aff')} Transfert</div>
-        <div class="gros" id="w-te-n">–</div><div class="petit-txt" id="w-te-t">Connexion au PC…</div></button>
-      <button class="widget" id="w-cine"><div class="w-tete" style="color:#ff2d55">${petiteIco(MINI_APPS.find(a => a.id === 'cinema'), '#ff2d55')} Mon cinéma</div>
-        <div class="gros" style="font-size:30px">🍿</div><div class="petit-txt">Les séances<br>du jour</div></button>
-    </div>
     <div id="rappels"></div>
-    <h2>Mes apps</h2>
-    <div class="liste">${MINI_APPS.map(a => `
-      <button class="rangee" data-id="${a.id}"><span class="ico" style="background:${a.coul}">${a.ico}</span>
-        <span class="txt"><span>${a.nom}<small>${a.desc}</small></span><span class="badge" id="badge-${a.id}" hidden></span><i class="chevron"></i></span>
-      </button>`).join('')}</div>
-    <p class="source">Jarvis ${esc(VERSION)}</p>`;
-  document.querySelectorAll('.rangee[data-id]').forEach(t => t.onclick = () => {
+    <div class="grille-apps">${MINI_APPS.map(a => `
+      <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}
+        <span class="badge app-badge" id="badge-${a.id}" hidden></span><span class="app-nom">${esc(NOMS_COURTS[a.id] || a.nom)}</span></button>`).join('')}</div>
+    <p class="source accueil-v">Jarvis ${esc(VERSION)}</p>`;
+  document.querySelectorAll('.app[data-id]').forEach(t => t.onclick = () => {
     const id = t.dataset.id; id === 'ecam' ? ouvrirEcam() : aller('#' + id);
   });
-  $('#w-te').onclick = () => aller('#transfert');
-  $('#w-cine').onclick = () => aller('#cinema');
   $('#w-meteo').onclick = () => aller('#meteo');
   widgetMeteo();
-  // widget Transfert
-  try {
-    const n = await nouveauxTransferts();
-    $('#w-te-n').textContent = n;
-    $('#w-te-t').textContent = n === 0 ? 'Rien de nouveau' : (n > 1 ? 'nouveaux éléments reçus' : 'nouvel élément reçu');
-    if (n > 0) { const b = $('#badge-transfert'); b.textContent = n; b.hidden = false; }
-  } catch (e) {
-    $('#w-te-n').textContent = '—';
-    $('#w-te-t').textContent = (await te()).cle ? 'PC hors ligne' : 'À configurer dans Réglages';
-  }
-  // widget Cinéma : la prochaine sortie de ma liste
+  const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
+  // transferts reçus
+  nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});
+  // films de ma liste qui sortent dans les 7 jours
   const liste = await Stock.lire('cine_liste', []);
   const auj = aujourdhui(), dans7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  const avenir = liste.filter(f => f.date && f.date >= auj).sort((x, y) => x.date < y.date ? -1 : 1);
-  if (avenir.length) {
-    const f = avenir[0], w = $('#w-cine');
-    const jours = Math.round((new Date(f.date + 'T12:00') - new Date(auj + 'T12:00')) / 864e5);
-    w.className = 'widget affiche';
-    w.innerHTML = `${f.affiche ? `<img src="${IMG}w342${f.affiche}" alt="">` : ''}<span class="voile"></span>
-      <div class="w-contenu"><div class="petit-txt" style="font-weight:600">Prochaine sortie</div><b style="font-size:16px;line-height:1.2;display:block;margin-top:2px">${esc(f.titre)}</b>
-      <div class="petit-txt">${jours === 0 ? 'Aujourd\'hui' : jours === 1 ? 'Demain' : 'Dans ' + jours + ' jours'}</div></div>`;
-  }
-  const proches = avenir.filter(f => f.date <= dans7);
-  if (proches.length) { const b = $('#badge-cinema'); b.textContent = proches.length; b.hidden = false; }
+  pastille('cinema', liste.filter(f => f.date && f.date >= auj && f.date <= dans7).length);
   // alternance : nouvelles offres pas encore vues
-  nouvellesOffres().then(n => { if (n) { const b = $('#badge-alternance'); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } } }).catch(() => {});
+  nouvellesOffres().then(n => pastille('alternance', n)).catch(() => {});
   // mise à jour de Jarvis
   try {
     const maj = await verifierMiseAJour();
     if (maj) {
-      $('#rappels').innerHTML = `<h2>Mise à jour</h2><div class="liste"><button class="rangee" onclick="aller('#apps')">
-        <span class="ico" style="background:#34c759">${SVG('<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>')}</span>
-        <span class="txt"><span>Jarvis ${esc(maj)} est disponible<small>Touche pour l'installer</small></span><i class="chevron"></i></span></button></div>`;
-      const b = $('#badge-apps'); b.textContent = '1'; b.hidden = false;
+      $('#rappels').innerHTML = `<button class="maj-bandeau" onclick="aller('#apps')">⬇︎ Jarvis ${esc(maj)} est disponible · <b>Installer</b></button>`;
+      pastille('apps', 1);
     }
   } catch (e) {}
 }
