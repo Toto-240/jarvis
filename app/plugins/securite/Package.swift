@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "JarvisSecurite", targets: ["SecuritePlugin"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0")
+        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "9.0.0")
     ],
     targets: [
         .target(

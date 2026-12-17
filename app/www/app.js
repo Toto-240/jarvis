@@ -21,6 +21,7 @@ const LocalNotifications = plugin('LocalNotifications');
 const AppInfo = plugin('App');
 const Browser = plugin('Browser');
 const InAppBrowser = plugin('InAppBrowser');
+const Securite = plugin('Securite');   // module natif de Jarvis : Face ID + trousseau iOS
 
 function toast(txt, err = false) {
   const t = $('#toast'); t.textContent = txt; t.className = 'vu' + (err ? ' err' : '');
@@ -44,13 +45,67 @@ const Stock = {
     try { v = Preferences ? (await Preferences.get({key: cle})).value : localStorage.getItem('jarvis_' + cle); } catch (e) {}
     let r = defaut;
     if (v != null) { try { r = JSON.parse(v); } catch (e) { r = defaut; } }
+    if (cle === 'reglages' && Securite && r && typeof r === 'object') r = await trousseauFusion(r);
     this.cache[cle] = r; return r;
   },
   async ecrire(cle, val) {
-    this.cache[cle] = val; const v = JSON.stringify(val);
+    this.cache[cle] = val;
+    if (cle === 'reglages' && Securite && val && typeof val === 'object') val = await trousseauRanger(val);
+    const v = JSON.stringify(val);
     try { Preferences ? await Preferences.set({key: cle, value: v}) : localStorage.setItem('jarvis_' + cle, v); } catch (e) {}
   }
 };
+// ------------------------------------------------------------------ trousseau iOS (clé Transfert, jetons TMDB et GitHub)
+// Les secrets ne sont plus dans les réglages ordinaires : ils vont dans le trousseau, le coffre-fort chiffré de l'iPhone.
+// Si le trousseau répond mal, on les laisse là où ils étaient (jamais de perte).
+const SECRETS = ['te_cle', 'tmdb', 'gh_cine'];
+async function trousseauRanger(val) {
+  const reste = Object.assign({}, val);
+  for (const s of SECRETS) {
+    if (!(s in reste)) continue;
+    try {
+      if (reste[s]) await Securite.ecrire({cle: s, valeur: String(reste[s])}); else await Securite.supprimer({cle: s});
+      delete reste[s];
+    } catch (e) { /* trousseau indisponible : on garde la valeur dans les réglages */ }
+  }
+  return reste;
+}
+async function trousseauFusion(r) {
+  const out = Object.assign({}, r);
+  let migre = false;
+  for (const s of SECRETS) {
+    try {
+      if (out[s]) {   // ancienne version : le secret est encore dans les réglages → on le range
+        await Securite.ecrire({cle: s, valeur: String(out[s])});
+        if ((await Securite.lire({cle: s})).valeur === String(out[s])) migre = true;
+      }
+      const v = (await Securite.lire({cle: s})).valeur;
+      if (v != null) out[s] = v;
+    } catch (e) {}
+  }
+  if (migre) {   // réglages ordinaires réécrits sans les secrets déjà rangés
+    const sans = Object.assign({}, out);
+    for (const s of SECRETS) { try { if ((await Securite.lire({cle: s})).valeur === String(sans[s])) delete sans[s]; } catch (e) {} }
+    try { await Preferences.set({key: 'reglages', value: JSON.stringify(sans)}); } catch (e) {}
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ verrou Face ID (toute l'appli, redemandé à chaque retour)
+const Verrou = {
+  on: false, occupe: false,
+  montrer() { const v = $('#verrou'); if (v) { v.hidden = false; $('#verrou-msg').textContent = ''; } },
+  cacher() { const v = $('#verrou'); if (v) v.hidden = true; },
+  async ouvrir() {
+    if (!Securite) return this.cacher();
+    if (this.occupe) return;
+    this.occupe = true;
+    try { await Securite.authentifier({raison: 'Déverrouiller Jarvis'}); this.cacher(); }
+    catch (e) { $('#verrou-msg').textContent = 'Jarvis est toujours verrouillé. Touche le bouton pour réessayer.'; }
+    this.occupe = false;
+  },
+};
+
 const REGLAGES_DEFAUT = {
   te_adresse: 'https://transfert.tom-paret.com', te_cle: '', te_appareil: 'iPhone Tom',
   tmdb: '', gh_cine: '', ecam_app: 'monecam://', ecam_web: 'https://toto-240.github.io/mon-ecam/',
@@ -1540,17 +1595,31 @@ async function vueReglages() {
     <h2>🔔 Notifications</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
       <span>Sorties des films de ma liste<br><small class="note">La veille à 19 h et le jour J à 9 h</small></span>
       <input type="checkbox" id="notifs_cine" ${r.notifs_cine ? 'checked' : ''} style="width:24px;height:24px"></label></div>
+    <h2>🔐 Sécurité</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
+      <span>Face ID à chaque ouverture<br><small class="note">Redemandé à chaque fois que tu quittes Jarvis. Code de l'iPhone si Face ID échoue.</small></span>
+      <input type="checkbox" id="faceid" ${Verrou.on ? 'checked' : ''} ${Securite ? '' : 'disabled'} style="width:24px;height:24px"></label>
+      <p class="note" style="margin:10px 0 0">${Securite ? '🔑 Ta clé Transfert et tes jetons TMDB et GitHub sont rangés dans le trousseau de l\'iPhone (chiffré).'
+        : 'Face ID et trousseau : seulement dans l\'appli Jarvis installée.'}</p></div>
     <button class="btn plein" id="sauver">Enregistrer</button>
     <h2>Diagnostic</h2><div class="carte note" id="diag">…</div>
     <p class="source">Jarvis ${VERSION} · fait pour Tom<br>Données films : TMDB · disponibilités : JustWatch</p>`;
   try {
     const dispo = natif ? Object.keys(window.Capacitor.Plugins || {}) : [];
-    const voulus = ['App', 'Browser', 'InAppBrowser', 'Preferences', 'Filesystem', 'Share', 'AppLauncher', 'LocalNotifications'];
+    const voulus = ['App', 'Browser', 'InAppBrowser', 'Preferences', 'Filesystem', 'Share', 'AppLauncher', 'LocalNotifications', 'Securite'];
     $('#diag').innerHTML = (natif ? '📱 Appli iPhone' : '🌐 Navigateur (pas l\'appli)') + '<br>'
       + voulus.map(n => `${dispo.includes(n) ? '✅' : '❌'} ${n}`).join(' · ');
   } catch (e) { $('#diag').textContent = 'Diagnostic impossible : ' + e.message; }
   const lire = () => { const o = Object.assign({}, r); Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
     if (el) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
+  $('#faceid').onchange = async e => {
+    const voulu = e.target.checked;
+    e.target.checked = !voulu;   // on ne change qu'après Face ID réussi
+    try {
+      await Securite.authentifier({raison: voulu ? 'Activer Face ID pour Jarvis' : 'Désactiver Face ID pour Jarvis'});
+      await Stock.ecrire('faceid', voulu); Verrou.on = voulu; e.target.checked = voulu;
+      toast(voulu ? 'Face ID activé ✓' : 'Face ID désactivé');
+    } catch (x) { toast('Face ID : ' + (x.message || 'refusé'), true); }
+  };
   $('#sauver').onclick = async () => { await Stock.ecrire('reglages', lire()); planifierNotifsCine(true); toast('Enregistré ✓'); };
   $('#t-te').onclick = async () => {
     await Stock.ecrire('reglages', lire());
@@ -1570,6 +1639,13 @@ async function vueReglages() {
 // ------------------------------------------------------------------ démarrage
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash) afficher(); });
 (async () => {
+  Verrou.on = !!Securite && await Stock.lire('faceid', false);
+  if (Verrou.on) { Verrou.montrer(); Verrou.ouvrir(); }
+  try {   // on cache tout dès que Jarvis passe en arrière-plan (aussi dans le sélecteur d'applis), Face ID au retour
+    AppInfo && AppInfo.addListener('pause', () => { if (Verrou.on) Verrou.montrer(); });
+    AppInfo && AppInfo.addListener('resume', () => { if (Verrou.on) { Verrou.montrer(); Verrou.ouvrir(); } });
+  } catch (e) {}
+  document.addEventListener('visibilitychange', () => { if (document.hidden && Verrou.on) Verrou.montrer(); });
   try { if (AppInfo) VERSION = (await AppInfo.getInfo()).version || VERSION; } catch (e) {}
   afficher();
   planifierNotifsCine(false);

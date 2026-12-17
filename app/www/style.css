@@ -397,3 +397,13 @@ body.rangement .app-badge{display:none}
 .pc-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pc-actions .btn{padding:11px 4px;font-size:14px}
 .lien{border:0;background:none;color:var(--accent);font-size:14px;padding:10px 0;cursor:pointer;display:block;margin:4px auto 0}
+
+/* ===== verrou Face ID ===== */
+#verrou{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;
+  background:radial-gradient(90% 60% at 50% 0%,rgba(40,90,255,.55),transparent 60%),radial-gradient(90% 60% at 50% 110%,rgba(130,80,255,.55),transparent 60%),#05060f}
+#verrou[hidden]{display:none}
+.verrou-in{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;color:#fff;max-width:320px;width:100%}
+.verrou-logo{width:84px;height:84px;border-radius:22px;display:grid;place-items:center;font-size:46px;font-weight:700;color:#fff;
+  background:linear-gradient(145deg,#2b6cff,#7b3fe4);box-shadow:0 0 40px rgba(80,120,255,.6)}
+.verrou-in b{font-size:20px}
+.verrou-in p{margin:0;font-size:14px;color:rgba(255,255,255,.75);min-height:20px}
