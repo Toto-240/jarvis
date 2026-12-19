@@ -144,10 +144,12 @@ async function vueTrajets() {
   const lieu = tLieu(jour, c), papa = lieu === 'papa';
   const depuis = papa ? (D.noms && D.noms.papa) || 'Brignais' : (D.noms && D.noms.maison) || 'Aquavert';
   const badge = papa ? 't-ter' : 't-bus';
-  const alertes = ((trafic && trafic.alertes) || []);
+  const tAlDate = s => { const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}) + ' ' + d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}); };
+  const alertes = ((trafic && trafic.alertes) || []).filter(a => !a.debut || new Date(String(a.debut).replace(' ', 'T')) - maint < 36 * 3600e3)
+    .sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
 
   const tete = `
-    ${alertes.length ? `<div class="t-alertes">${alertes.slice(0, 3).map(a => `<details class="t-alerte"><summary>🚧 <b>${esc(a.lignes.join(' · '))}</b> ${esc(a.titre)}</summary><p>${esc(a.message)}</p></details>`).join('')}</div>` : ''}
+    ${alertes.length ? `<div class="t-alertes">${alertes.slice(0, 3).map(a => `<details class="t-alerte"><summary>🚧 <b>${esc(a.lignes.join(' · '))}</b> ${esc(a.titre)}</summary><p>${esc(a.message)}</p>${a.debut ? `<small class="note">Du ${esc(tAlDate(a.debut))}${a.fin ? ' au ' + esc(tAlDate(a.fin)) : ''}</small>` : ''}</details>`).join('')}${alertes.length > 3 ? `<button class="lien" id="t-al-plus">+ ${alertes.length - 3} autre${alertes.length > 4 ? 's' : ''}</button>` : ''}</div>` : ''}
     <div class="t-seg">${['maman', 'papa'].map(l => `<button data-tl="${l}" class="${lieu === l ? 'on' : ''}">${l === 'maman' ? '🏠 Maman · Aquavert' : '🏡 Papa · Brignais'}</button>`).join('')}</div>
     <div class="t-seg">${[['aller', "🏫 Aller à l'école"], ['retour', '🏠 Retour']].map(([k, n]) => `<button data-ts="${k}" class="${T_SENS === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="t-seg t-jours">${[0, 1, 2].map(d => { const x = new Date(); x.setDate(x.getDate() + d);
@@ -228,7 +230,10 @@ async function tAfficherDirect(cle, quais, lignes, el, D) {
   if (r.etat === 'identifiants') { el.innerHTML = `<span class="note">Pour le direct, ajoute ton compte data.grandlyon.com dans les <a href="#reglages">Réglages</a>.</span>`; return; }
   if (r.etat === 'refuse') { el.innerHTML = `<span class="note">Grand Lyon n'a pas encore ouvert le temps réel sur ton compte (demande d'accès « Prochains passages TCL » sur data.grandlyon.com). En attendant : horaires prévus.</span>`; return; }
   if (r.etat === 'reseau') { el.innerHTML = '<span class="note">Pas de connexion pour le direct.</span>'; return; }
-  const ps = r.passages.filter(p => !lignes || lignes.includes(p.ligne)).slice(0, 5);
+  // lignes du trajet seulement ; si les noms ne correspondent pas (métro, funi), on montre tout ce qui passe au quai
+  let ps = r.passages.filter(p => !lignes || lignes.some(l => p.ligne === l || p.ligne.startsWith(l)));
+  if (!ps.length) ps = r.passages;
+  ps = ps.slice(0, 5);
   el.innerHTML = ps.length ? ps.map(p => `<div class="t-pass"><span class="t-l ${p.ligne === 'D' ? 't-d' : /^F\d/.test(p.ligne) ? 't-f' : 't-bus'}">${esc(p.ligne)}</span>
       <span class="t-dir">${esc(p.direction)}</span><b class="${p.reel ? 'reel' : ''}">${p.min <= 0 ? 'À l\'arrêt' : p.min + ' min'}</b></div>`).join('')
     : '<span class="note">Aucun passage annoncé pour l\'instant.</span>';
@@ -254,6 +259,11 @@ function tBrancher(c, jour, ctx) {
   };
   document.querySelectorAll('[data-fx]').forEach(b => b.onclick = async () => { c.favoris.splice(+b.dataset.fx, 1); await tSauver(c); relire(); });
   if ($('#t-fav-add')) $('#t-fav-add').onclick = () => tFeuilleFavori(c);
+  if ($('#t-al-plus')) $('#t-al-plus').onclick = () => {
+    const al = ((TRF && TRF.alertes) || []);
+    rFeuille(`<div class="r-ftete"><b>🚧 Alertes trafic</b><button class="btn sec petit" onclick="rFermer()">Fermer</button></div>
+      ${al.map(a => `<div class="t-alerte"><b>${esc(a.lignes.join(' · '))}</b> ${esc(a.titre)}<p>${esc(a.message)}</p></div>`).join('')}`);
+  };
 }
 
 function tFeuilleJour(c, jour) {
@@ -326,7 +336,8 @@ async function widgetTrajet() {
     if (x) html = `<span class="wt-ico">🏠</span><span class="wt-txt"><b>Retour : ${tHM(x.leave)}</b><small>F2 · ${esc(x.bus[2])} · maison à ${tHM(x.arrive)}</small></span><span class="wt-dans">${x.leave - now <= 0 ? 'Go !' : tAttente(x.leave - now)}</span>`;
   }
   const trafic = await chargerTrafic(false);
-  const nbAl = ((trafic && trafic.alertes) || []).length;
+  const nbAl = ((trafic && trafic.alertes) || []).filter(a => { const d = new Date(String(a.debut).replace(' ', 'T')), f = new Date(String(a.fin).replace(' ', 'T'));
+    return (isNaN(d) || d <= maint) && (isNaN(f) || f >= maint); }).length;
   if (!html && !nbAl) { w.hidden = true; return; }
   w.hidden = false;
   w.innerHTML = (html || '<span class="wt-ico">🚌</span><span class="wt-txt"><b>Trajets</b><small>Pas de cours aujourd\'hui</small></span>')
