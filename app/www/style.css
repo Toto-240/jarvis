@@ -35,7 +35,7 @@ a{color:var(--accent);text-decoration:none}
 main{padding:4px 16px calc(var(--sb) + 40px);max-width:720px;margin:auto}
 
 /* gros titre de l'accueil */
-.salut{margin:2px 4px 18px}
+.salut{margin:2px 4px 12px}
 .salut span{display:block;color:var(--doux);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
 .salut b{display:block;font-size:34px;font-weight:700;letter-spacing:.3px;line-height:1.15}
 h2{font-size:13px;color:var(--doux);font-weight:400;margin:24px 16px 7px;text-transform:uppercase;letter-spacing:.2px}

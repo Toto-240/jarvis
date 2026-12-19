@@ -246,11 +246,9 @@ function brancherRangement() {
 
 async function vueAccueil() {
   const ordre = await ordreApps();
-  const h = new Date().getHours();
-  const salut = h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir';
   const jour = new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
   $('#vue').innerHTML = `
-    <div class="salut"><span>${jour}</span><b>${salut}, Tom</b></div>
+    <div class="salut"><span>${jour}</span></div>
     <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
     <div class="w-notes" id="w-notes"></div>
     <div id="rappels"></div>
