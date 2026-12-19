@@ -175,27 +175,27 @@ async function afficher() {
 
 // ------------------------------------------------------------------ ACCUEIL
 // icônes de l'accueil, dessinées pour Jarvis (fond dégradé + pictogramme blanc)
+// icônes « Néon » : [couleur, picto]. Classes : p = forme principale, s = forme secondaire, st = trait ; var(--k) = découpe
 const ICONES = {
-  transfert: ['#00c6ff', '#0061ff', '<rect x="4" y="6" width="9" height="15" rx="2"/><path d="M7.5 18h2"/><path d="M11 9.5 19.5 3M15 3h4.5v4.5"/><path d="M13 13.5h2.5a3 3 0 0 0 3-3V10"/>'],
-  meteo: ['#56ccf2', '#2f80ed', '<circle cx="9" cy="9" r="3.4"/><path d="M9 2.8v1.4M2.8 9h1.4M4.6 4.6l1 1M13.4 4.6l-1 1"/><path d="M8.5 19h8.2a3.3 3.3 0 0 0 .2-6.6 4.6 4.6 0 0 0-8.8 1.4A2.7 2.7 0 0 0 8.5 19z" fill="rgba(255,255,255,.25)"/><path d="M10 21.5l.6-1M13.5 21.5l.6-1"/>'],
-  cinema: ['#ff5f6d', '#c31432', '<path d="M4 9h16v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z"/><path d="M4 9l15.2-4.4.6 2.2L4.6 11.2"/><path d="M8.2 7.8l2 2.6M12.6 6.5l2 2.6"/><path d="M10.5 13.2v4.4l3.6-2.2z" fill="#fff"/>'],
-  repas: ['#ffd26f', '#ff7a18', '<path d="M3.5 12.5h17a8.5 7.5 0 0 1-17 0z" fill="rgba(255,255,255,.22)"/><path d="M8 20h8"/><path d="M8.5 4.5c-1.2 1.6 1.2 2.6 0 4.5M12 3.5c-1.2 1.6 1.2 2.6 0 4.5M15.5 4.5c-1.2 1.6 1.2 2.6 0 4.5"/>'],
-  monpc: ['#3e4a5c', '#141a24', '<rect x="3.5" y="5" width="17" height="11.5" rx="1.6"/><path d="M1.8 19.5h20.4"/><path d="M6.5 11.5h2.8l1.6-3.2 2.2 5.4 1.6-2.2h2.8"/>', '#34d399'],
-  fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
-  alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
-  focus: ['#ffb340', '#ff6a00', '<circle cx="12" cy="13" r="7.5" fill="rgba(255,255,255,.18)"/><path d="M12 9v4l2.6 2.4M9.5 2.8h5M18.5 6l1.2-1.2"/>'],
-  trajets: ['#ff4b5c', '#b0001a', '<rect x="5.5" y="3" width="13" height="14" rx="3" fill="rgba(255,255,255,.18)"/><path d="M5.5 10.5h13"/><path d="M8.5 20.5l1.6-3.5M15.5 20.5l-1.6-3.5"/><circle cx="9" cy="13.8" r=".9" fill="#fff"/><circle cx="15" cy="13.8" r=".9" fill="#fff"/><path d="M9.5 6h5"/>'],
-  actu: ['#1f2937', '#030712', '<path d="M4 5.5h12.5v13a1.5 1.5 0 0 0 1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0"/><path d="M7 9h6.5M7 12h6.5M7 15h4"/>', '#38bdf8'],
-  ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
-  site: ['#43e97b', '#0f9b59', '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/>'],
-  code: ['#2b3245', '#0b0f19', '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5-3 2.5M12 15.5h5"/>', '#22d3ee'],
-  apps: ['#f093fb', '#d0367a', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6M14 17l2.75 2.75L19.5 17"/>'],
+  transfert: ['#00c6ff', '<rect class="s" x="3" y="2.5" width="10.5" height="18" rx="2.6"/><circle class="p" cx="16" cy="15.2" r="6.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M16 18.4v-6.2M13.4 14.7 16 12.1l2.6 2.6"/>'],
+  meteo: ['#56ccf2', '<circle class="s" cx="9" cy="8.5" r="4.6"/><path class="p" d="M7.6 20.5h9.8a4 4 0 0 0 .5-8 5.4 5.4 0 0 0-10.3 1.7 3.2 3.2 0 0 0 0 6.3z"/>'],
+  cinema: ['#ff5f6d', '<path class="s" d="M3.3 8.4 19.4 4.1a.9.9 0 0 1 1.1.6l.5 2a.9.9 0 0 1-.6 1.1L4.3 12.1z"/><rect class="p" x="3" y="10" width="18" height="11" rx="2.2"/><path fill="var(--k)" d="M10.3 12.9v5.4l4.5-2.7z"/>'],
+  repas: ['#ffd26f', '<path class="p" d="M2.8 11h18.4a9.2 8.2 0 0 1-18.4 0z"/><rect class="s" x="7.5" y="19.2" width="9" height="2.3" rx="1.15"/><path class="st" d="M8.6 3.2c-1 1.3 1 2.3 0 3.9M12 2.6c-1 1.3 1 2.3 0 3.9M15.4 3.2c-1 1.3 1 2.3 0 3.9"/>'],
+  monpc: ['#34d399', '<rect class="s" x="3.8" y="4" width="16.4" height="11.6" rx="2"/><path class="p" d="M1.8 17.4h20.4l-.9 2.4a1 1 0 0 1-.9.7H3.6a1 1 0 0 1-.9-.7z"/><path class="st2" d="M6.4 10.4h2.6l1.5-3 2.6 6 1.5-3h3"/>'],
+  fichiers: ['#f7b733', '<rect class="s" x="2.8" y="3.6" width="18.4" height="5" rx="1.4"/><path class="p" d="M4.3 9.8h15.4v9.2a2.2 2.2 0 0 1-2.2 2.2H6.5A2.2 2.2 0 0 1 4.3 19z"/><rect fill="var(--k)" x="9.3" y="12.2" width="5.4" height="2.2" rx="1.1"/>'],
+  alternance: ['#a18cd1', '<path class="st" d="M9 6.3V4.9A1.9 1.9 0 0 1 10.9 3h2.2A1.9 1.9 0 0 1 15 4.9v1.4"/><rect class="p" x="2.4" y="6.3" width="19.2" height="14.2" rx="2.8"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2.6 12.6h18.8"/><rect class="s2" x="10.2" y="10.9" width="3.6" height="3.4" rx=".9"/>'],
+  focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
+  trajets: ['#ff4b5c', '<rect class="p" x="4.8" y="2.3" width="14.4" height="15.4" rx="3.6"/><rect fill="var(--k)" x="7.3" y="4.9" width="9.4" height="5.3" rx="1.3"/><circle fill="var(--k)" cx="8.9" cy="14" r="1.2"/><circle fill="var(--k)" cx="15.1" cy="14" r="1.2"/><path class="st" d="M8.6 21.5l1.6-3.3M15.4 21.5l-1.6-3.3"/>'],
+  actu: ['#38bdf8', '<path class="s" d="M16.6 8h3.4a1.1 1.1 0 0 1 1.1 1.1v9.9a2.2 2.2 0 0 1-4.5 0z"/><path class="p" d="M2.9 5A1.6 1.6 0 0 1 4.5 3.4h11A1.6 1.6 0 0 1 17.1 5v14.2a1.8 1.8 0 0 0 1.8 1.8H4.6a1.7 1.7 0 0 1-1.7-1.7z"/><rect fill="var(--k)" x="5.5" y="6.2" width="9" height="4.2" rx=".9"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5.9 13.8h8.2M5.9 17h5.6"/>'],
+  ecam: ['#6a8dff', '<path class="s" d="M5.8 11.8v4.6c1.8 1.6 3.8 2.4 6.2 2.4s4.4-.8 6.2-2.4v-4.6L12 14.9z"/><path class="p" d="M1.4 9.4 12 4.3l10.6 5.1L12 14.5z"/><path class="st" d="M21.2 10v5.2"/>'],
+  site: ['#43e97b', '<circle class="p" cx="12" cy="12" r="9.6"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2.6 12h18.8M12 2.4c2.7 2.7 4 6 4 9.6s-1.3 6.9-4 9.6M12 2.4C9.3 5.1 8 8.4 8 12s1.3 6.9 4 9.6"/>'],
+  code: ['#22d3ee', '<rect class="p" x="2.4" y="4" width="19.2" height="16" rx="3"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M6.8 9.6l3 2.5-3 2.5M12.4 15h4.8"/>'],
+  apps: ['#f093fb', '<rect class="p" x="3.5" y="3.5" width="7.3" height="7.3" rx="2"/><rect class="p" x="13.2" y="3.5" width="7.3" height="7.3" rx="2"/><rect class="p" x="3.5" y="13.2" width="7.3" height="7.3" rx="2"/><path class="st" d="M16.85 13.4v6.8M14 17.6l2.85 2.85 2.85-2.85"/>'],
 };
 const NOMS_COURTS = {actu: 'Actu', monpc: 'Mon PC', cinema: 'Cinéma', ecam: 'Mon ECAM', site: 'Mon site', apps: 'Mes apps'};
 function iconeApp(id) {
-  const [a, b, dessin, trait] = ICONES[id] || ['#8e8e93', '#636366', '<circle cx="12" cy="12" r="6"/>'];
-  return `<span class="app-ico" style="background:linear-gradient(145deg,${a},${b})"><svg viewBox="0 0 24 24" fill="none" stroke="${trait || '#fff'}"
-    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${dessin}</svg></span>`;
+  const [c, dessin] = ICONES[id] || ['#8e8e93', '<circle class="p" cx="12" cy="12" r="6"/>'];
+  return `<span class="app-ico neon" style="--c1:${c}"><svg viewBox="0 0 24 24" aria-hidden="true">${dessin}</svg></span>`;
 }
 
 async function ordreApps() {

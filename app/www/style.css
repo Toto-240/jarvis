@@ -650,3 +650,15 @@ body.rangement .app-badge{display:none}
 .f-jauge{flex:1;height:7px;background:var(--carte2);border-radius:4px;overflow:hidden}
 .f-jauge i{display:block;height:100%;background:#ff9500;border-radius:4px}
 .f-liste-mat div{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--sep)}
+
+/* ===== Icônes « Néon » ===== */
+.app-ico.neon{background:#070a12;border:1.5px solid var(--c1);--k:#070a12;
+  box-shadow:0 0 14px color-mix(in srgb,var(--c1) 55%,transparent),inset 0 0 14px color-mix(in srgb,var(--c1) 25%,transparent)}
+.app-ico.neon svg{width:36px;height:36px;overflow:visible;filter:drop-shadow(0 0 4px var(--c1))}
+.app-ico.neon .p{fill:none;stroke:var(--c1);stroke-width:1.6;stroke-linejoin:round}
+.app-ico.neon .s{fill:color-mix(in srgb,var(--c1) 30%,transparent)}
+.app-ico.neon .s2{fill:none;stroke:var(--c1);stroke-width:1.6}
+.app-ico.neon .st,.app-ico.neon .st2{fill:none;stroke:var(--c1);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.app-ico.neon [fill="var(--k)"]{fill:var(--c1)}
+.app-ico.neon [stroke="var(--k)"]{stroke:var(--c1)}
+.app:active .app-ico.neon{box-shadow:0 0 22px var(--c1),inset 0 0 18px color-mix(in srgb,var(--c1) 40%,transparent)}
