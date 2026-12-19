@@ -148,7 +148,7 @@ $('#btn-reglages').onclick = () => aller('#reglages');
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
   const [route, arg] = location.hash.replace('#', '').split('/');
-  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC,
+  const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
                 code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance};
   const accueil = !route;
@@ -156,7 +156,7 @@ async function afficher() {
   $('#barre').className = accueil ? 'accueil' : '';
   document.body.classList.toggle('accueil', accueil);
   if (!accueil) document.body.classList.remove('rangement');
-  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC',
+  $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
@@ -252,6 +252,7 @@ async function vueAccueil() {
   $('#vue').innerHTML = `
     <div class="salut"><span>${jour}</span><b>${salut}, Tom</b></div>
     <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
+    <div class="w-notes" id="w-notes"></div>
     <div id="rappels"></div>
     <div class="grille-apps" id="grille">${ordre.map(a => `
       <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}
@@ -265,6 +266,7 @@ async function vueAccueil() {
   brancherRangement();
   $('#w-meteo').onclick = () => aller('#meteo');
   widgetMeteo();
+  widgetNotes();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
   // transferts reçus
   nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});
@@ -1540,7 +1542,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 36)});   // iOS : 64 au total (36 ciné + 24 repas)
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 30)});   // iOS : 64 au total (30 ciné + 20 repas + 14 notes)
   } catch (e) { console.warn('notifs', e); }
 }
 
@@ -1650,9 +1652,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   afficher();
   planifierNotifsCine(false);
   rPlanifier(false);   // rappels Repas (décongélation selon le planning)
+  nPlanifier(false);   // rappels des Notes
   rafraichirListeCine(false).then(n => { if (n) { toast(n > 1 ? n + ' dates de sortie ont changé' : 'Une date de sortie a changé');
     if (!location.hash) afficher(); } });
   // toucher une notification de sortie ouvre la fiche du film
   try { LocalNotifications && LocalNotifications.addListener('localNotificationActionPerformed', a => {
-    const f = a.notification && a.notification.extra && a.notification.extra.film; if (f) aller('#film/' + f); }); } catch (e) {}
+    const ex = (a.notification && a.notification.extra) || {};
+    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); }); } catch (e) {}
 })();

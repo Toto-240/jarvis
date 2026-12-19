@@ -457,7 +457,7 @@ async function rPlanifier(demander) {
           schedule: {at: veille, allowWhileIdle: true}, extra: {repas: true}});
       }
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 24)});
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 20)});
     return notifs.length;
   } catch (e) { console.warn('rappels repas', e); return null; }
 }
