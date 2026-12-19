@@ -128,6 +128,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20M7 11h2.5l1.5-3 2 5 1.5-2H17"/>')},
   {id: 'trajets', nom: 'Trajets', desc: "Maison ↔ ECAM en TCL et TER, en direct", coul: '#e2001a',
    ico: SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1.5-3M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/>')},
+  {id: 'focus', nom: 'Focus', desc: 'Minuteur de révision et temps révisé', coul: '#ff9500',
+   ico: SVG('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'actu', nom: 'Actu cyber', desc: 'Le journal de la cybersécurité, vérifié', coul: '#0a84ff',
@@ -155,7 +157,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -163,7 +165,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
@@ -181,6 +183,7 @@ const ICONES = {
   monpc: ['#3e4a5c', '#141a24', '<rect x="3.5" y="5" width="17" height="11.5" rx="1.6"/><path d="M1.8 19.5h20.4"/><path d="M6.5 11.5h2.8l1.6-3.2 2.2 5.4 1.6-2.2h2.8"/>', '#34d399'],
   fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
   alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
+  focus: ['#ffb340', '#ff6a00', '<circle cx="12" cy="13" r="7.5" fill="rgba(255,255,255,.18)"/><path d="M12 9v4l2.6 2.4M9.5 2.8h5M18.5 6l1.2-1.2"/>'],
   trajets: ['#ff4b5c', '#b0001a', '<rect x="5.5" y="3" width="13" height="14" rx="3" fill="rgba(255,255,255,.18)"/><path d="M5.5 10.5h13"/><path d="M8.5 20.5l1.6-3.5M15.5 20.5l-1.6-3.5"/><circle cx="9" cy="13.8" r=".9" fill="#fff"/><circle cx="15" cy="13.8" r=".9" fill="#fff"/><path d="M9.5 6h5"/>'],
   actu: ['#1f2937', '#030712', '<path d="M4 5.5h12.5v13a1.5 1.5 0 0 0 1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0"/><path d="M7 9h6.5M7 12h6.5M7 15h4"/>', '#38bdf8'],
   ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
@@ -253,31 +256,65 @@ function brancherRangement() {
   grille.addEventListener('touchmove', e => { if (glisse) e.preventDefault(); }, {passive: false});
 }
 
+// widgets de l'accueil : lesquels, et dans quel ordre (les « demi » se rangent deux par ligne)
+const WIDGETS = [
+  {id: 'meteo', nom: '🌤 Météo', html: '<button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>'},
+  {id: 'notes', nom: '📝 Notes', demi: true, html: '<div class="w-notes" id="w-notes"></div>'},
+  {id: 'trajet', nom: '🚌 Trajets', demi: true, html: '<button class="w-trajet" id="w-trajet" hidden></button>'},
+  {id: 'focus', nom: '⏱ Focus (révisions)', demi: true, html: '<button class="w-focus" id="w-focus"></button>'},
+];
+async function widgetsAccueil() {
+  const enr = await Stock.lire('accueil_widgets', []);
+  const liste = enr.filter(w => WIDGETS.some(x => x.id === w.id));
+  WIDGETS.forEach(w => { if (!liste.some(x => x.id === w.id)) liste.push({id: w.id, on: true}); });
+  return liste;
+}
+function htmlWidgets(liste) {
+  let html = '', duo = [];
+  const vider = () => { if (duo.length) html += `<div class="w-duo">${duo.join('')}</div>`; duo = []; };
+  liste.filter(w => w.on).forEach(w => { const d = WIDGETS.find(x => x.id === w.id); if (d.demi) duo.push(d.html); else { vider(); html += d.html; } });
+  vider();
+  return html;
+}
+function feuilleWidgets(liste) {
+  const dessiner = () => {
+    $('#fw-liste').innerHTML = liste.map((w, i) => `<div class="fw-l"><label class="ligne"><input type="checkbox" data-wo="${i}" ${w.on ? 'checked' : ''}> ${esc(WIDGETS.find(x => x.id === w.id).nom)}</label>
+      <span><button class="btn sec petit" data-wu="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button> <button class="btn sec petit" data-wd="${i}" ${i === liste.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button></span></div>`).join('');
+    document.querySelectorAll('[data-wo]').forEach(c => c.onchange = () => { liste[+c.dataset.wo].on = c.checked; });
+    document.querySelectorAll('[data-wu]').forEach(b => b.onclick = () => { const i = +b.dataset.wu; [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]]; dessiner(); });
+    document.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { const i = +b.dataset.wd; [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]]; dessiner(); });
+  };
+  rFeuille(`<div class="r-ftete"><b>Widgets de l'accueil</b><button class="btn sec petit" id="fw-x">Fermer</button></div>
+    <p class="note" style="margin:0 0 6px">Coche ceux à afficher et range-les. Notes, Trajets et Focus se mettent deux par ligne.</p>
+    <div id="fw-liste"></div><button class="btn plein" id="fw-ok" style="margin-top:12px">Enregistrer</button>`);
+  dessiner();
+  $('#fw-x').onclick = rFermer;
+  $('#fw-ok').onclick = async () => { await Stock.ecrire('accueil_widgets', liste); rFermer(); toast('Widgets enregistrés ✓'); vueAccueil(); };
+}
+
 async function vueAccueil() {
   const ordre = await ordreApps();
+  const widgets = await widgetsAccueil();
   const jour = new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
   $('#vue').innerHTML = `
     <div class="salut"><span>${jour}</span></div>
-    <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
-    <div class="w-duo">
-      <div class="w-notes" id="w-notes"></div>
-      <button class="w-trajet" id="w-trajet" hidden></button>
-    </div>
+    ${htmlWidgets(widgets)}
     <div id="rappels"></div>
     <div class="grille-apps" id="grille">${ordre.map(a => `
       <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}
         <span class="badge app-badge" id="badge-${a.id}" hidden></span><span class="app-nom">${esc(NOMS_COURTS[a.id] || a.nom)}</span></button>`).join('')}</div>
-    <div class="accueil-bas"><button class="lien-clair" id="ranger">Ranger les icônes</button></div>
+    <div class="accueil-bas"><button class="lien-clair" id="ranger">Ranger les icônes</button><button class="lien-clair" id="btn-widgets">Widgets</button></div>
     <p class="source accueil-v">Jarvis ${esc(VERSION)}</p>`;
   document.querySelectorAll('.app[data-id]').forEach(t => t.onclick = () => {
     if (document.body.classList.contains('rangement')) return;
     const id = t.dataset.id; id === 'ecam' ? ouvrirEcam() : aller('#' + id);
   });
   brancherRangement();
-  $('#w-meteo').onclick = () => aller('#meteo');
-  widgetMeteo();
+  $('#btn-widgets').onclick = () => feuilleWidgets(widgets.map(w => ({...w})));
+  if ($('#w-meteo')) { $('#w-meteo').onclick = () => aller('#meteo'); widgetMeteo(); }
   widgetNotes();
   widgetTrajet();
+  widgetFocus();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
   // transferts reçus
   nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});
@@ -1572,7 +1609,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 26)});   // iOS : 64 au total (26 ciné + 18 repas + 12 notes + 8 trajets)
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 24)});   // iOS : 64 au total (24 ciné + 18 repas + 12 notes + 8 trajets + 2 focus)
   } catch (e) { console.warn('notifs', e); }
 }
 
@@ -1693,5 +1730,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   // toucher une notification de sortie ouvre la fiche du film
   try { LocalNotifications && LocalNotifications.addListener('localNotificationActionPerformed', a => {
     const ex = (a.notification && a.notification.extra) || {};
-    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); else if (ex.trajet) aller('#trajets'); }); } catch (e) {}
+    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); else if (ex.trajet) aller('#trajets'); else if (ex.focus) aller('#focus'); }); } catch (e) {}
 })();

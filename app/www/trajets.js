@@ -39,20 +39,33 @@ const tPremier = (legs, t) => legs.find(l => l[0] >= t);
 const tDepart = (j, c, lieu, sens) => lieu === 'papa'
   ? {legs: j[sens + '_ter'] || [], walk: c.homeP, corr: c.cT}
   : {legs: j[sens + '_bus'] || [], walk: c.home, corr: c.c1};
-function tAller(j, c, lieu) {
+// lignes coupées (alertes trafic du robot : « interrompu », « ne circule pas »…) : tronçons à éviter
+const T_COUPE = /interrompu|ne circule(nt)? (pas|plus)|pas de circulation|aucune circulation|circulation (est )?(suspendue|arrêtée|interrompue)|trafic (est )?(interrompu|suspendu|arrêté)|suspendu|à l.arrêt|fermée? (au public|toute la journée)|n.est pas assuré/i;
+function tCoupures(jour) {
+  const al = ((TRF && TRF.alertes) || []).filter(a => T_COUPE.test(a.titre + ' ' + a.message));
+  const base = new Date(jour); base.setHours(0, 0, 0, 0);
+  const enMin = s => { const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? null : Math.round((d - base) / 60e3); };
+  return al.map(a => ({lignes: a.lignes, titre: a.titre, debut: a.debut ? enMin(a.debut) : -1e9, fin: a.fin ? enMin(a.fin) : 1e9,
+    finTxt: a.fin ? new Date(String(a.fin).replace(' ', 'T')) : null})).filter(x => x.fin >= 0 && x.debut < 1440 + 300);
+}
+const tCoupeFn = cps => (ligne, min) => cps.some(x => x.lignes.includes(ligne) && min >= x.debut && min <= x.fin);
+const tLibre = () => false;
+function tAller(j, c, lieu, coupe = tLibre) {
   const out = [], dp = tDepart(j, c, lieu, 'a');
   for (const b of dp.legs) {
-    const m = tPremier(j.a_metro || [], b[1] + dp.corr); if (!m) continue;
-    const f = tPremier(j.a_funi || [], m[1] + c.c2); if (!f) continue;
+    if (coupe(b[2], b[0])) continue;
+    const m = tPremier((j.a_metro || []).filter(x => !coupe(x[2], x[0])), b[1] + dp.corr); if (!m) continue;
+    const f = tPremier((j.a_funi || []).filter(x => !coupe(x[2], x[0])), m[1] + c.c2); if (!f) continue;
     out.push({leave: b[0] - dp.walk, bus: b, metro: m, funi: f, arrive: f[1] + c.school});
   }
   return out.filter((x, i) => !out.some((y, k) => k !== i && y.arrive <= x.arrive && y.leave > x.leave));
 }
-function tRetour(j, c, lieu) {
+function tRetour(j, c, lieu, coupe = tLibre) {
   const out = [], dp = tDepart(j, c, lieu, 'r');
   for (const f of j.r_funi || []) {
-    const m = tPremier(j.r_metro || [], f[1] + c.c2); if (!m) continue;
-    const b = tPremier(dp.legs, m[1] + dp.corr); if (!b) continue;
+    if (coupe(f[2], f[0])) continue;
+    const m = tPremier((j.r_metro || []).filter(x => !coupe(x[2], x[0])), f[1] + c.c2); if (!m) continue;
+    const b = tPremier(dp.legs.filter(x => !coupe(x[2], x[0])), m[1] + dp.corr); if (!b) continue;
     out.push({leave: f[0] - c.school, funi: f, metro: m, bus: b, arrive: b[1] + dp.walk});
   }
   return out.filter((x, i) => !out.some((y, k) => k !== i && y.arrive <= x.arrive && y.leave > x.leave));
@@ -158,7 +171,12 @@ async function vueTrajets() {
   if (!j) { zone.innerHTML = tete + '<div class="carte vide">Pas d\'horaires pour ce jour-là (mis à jour chaque matin).</div>'; return tBrancher(c, jour); }
   if (papa && !(j.a_ter || []).length && !(j.r_ter || []).length) { zone.innerHTML = tete + '<div class="carte vide">Pas d\'horaires TER pour ce jour-là.</div>'; return tBrancher(c, jour); }
 
-  const tous = aller ? tAller(j, c, lieu) : tRetour(j, c, lieu);
+  const cps = tCoupures(jour), coupe = tCoupeFn(cps);
+  const tous = aller ? tAller(j, c, lieu, coupe) : tRetour(j, c, lieu, coupe);
+  const nbSans = (aller ? tAller(j, c, lieu) : tRetour(j, c, lieu)).length;
+  const finCoupure = x => x.finTxt ? (x.finTxt.toDateString() === jour.toDateString() ? "jusqu'à " + x.finTxt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) : "jusqu'au " + x.finTxt.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric'}) + ' ' + x.finTxt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})) : 'pour une durée inconnue';
+  const blocCoupe = cps.length && nbSans !== tous.length ? `<div class="t-coupe">⛔ <b>${esc([...new Set(cps.flatMap(x => x.lignes))].join(', '))}</b> coupé${cps.flatMap(x => x.lignes).length > 1 ? 's' : ''} ${esc(finCoupure(cps[0]))}.
+    <small>${tous.length ? 'Les trajets qui passent par là pendant la coupure sont retirés.' : 'Aucun trajet complet possible : prévois un autre moyen (bus de remplacement, marche, vélo).'}</small></div>` : '';
   const route = x => aller
     ? `<span class="t-l ${badge}">${esc(x.bus[2])}</span>${tHM(x.bus[0])} <i>›</i> <span class="t-l t-d">D</span>${tHM(x.metro[0])} <i>›</i> <span class="t-l t-f">F2</span>${tHM(x.funi[0])}`
     : `<span class="t-l t-f">F2</span>${tHM(x.funi[0])} <i>›</i> <span class="t-l t-d">D</span>${tHM(x.metro[0])} <i>›</i> <span class="t-l ${badge}">${esc(x.bus[2])}</span>${tHM(x.bus[0])}`;
@@ -196,7 +214,7 @@ async function vueTrajets() {
   const quaisDirect = (D.quais || {})[aller ? (papa ? '' : 'a_bus') : 'r_funi'] || [];
   const blocDirect = auj && quaisDirect.length ? `<h2>🔴 En direct · ${aller ? esc(depuis) : 'Fourvière'}</h2><div class="carte t-direct" id="t-direct"><span class="note">Chargement…</span></div>` : '';
 
-  zone.innerHTML = tete + conseil + `
+  zone.innerHTML = tete + blocCoupe + conseil + `
     ${auj ? `<button class="btn sec plein t-retard" id="t-retard">🏃 Je suis en retard : le plus rapide maintenant</button>` : ''}
     ${blocDirect}
     <h2>${auj ? 'Prochains départs' : 'Départs'} depuis ${aller ? esc(depuis) : 'Fourvière'}</h2>
@@ -325,17 +343,19 @@ async function widgetTrajet() {
   const j = D.jours && D.jours[tIso(maint)];
   if (!j) { w.hidden = true; return; }
   const lieu = tLieu(maint, c), cours = tCours(maint, c);
+  await chargerTrafic(false);
+  const coupe = tCoupeFn(tCoupures(maint));
   let html = '';
   if (cours && now < tMin(cours[0])) {
-    const tous = tAller(j, c, lieu).filter(x => x.leave >= now);
+    const tous = tAller(j, c, lieu, coupe).filter(x => x.leave >= now);
     const best = [...tous].reverse().find(x => x.arrive <= tMin(cours[0]) - c.marge) || tous[0];
     const tard = best && best.arrive > tMin(cours[0]) - c.marge;
     if (best) html = `<span class="wt-ico">${tard ? '⚠️' : lieu === 'papa' ? '🚆' : '🚌'}</span><span class="wt-txt"><b>${tard ? 'Le plus tôt : ' : 'Pars à '}${tHM(best.leave)}</b><small>${esc(best.bus[2])} · école à ${tHM(best.arrive)} · cours ${tHM(tMin(cours[0]))}</small></span><span class="wt-dans">${best.leave - now <= 0 ? 'Go !' : tAttente(best.leave - now)}</span>`;
   } else if (cours && now < tMin(cours[1]) + 240) {
-    const x = tRetour(j, c, lieu).find(y => y.leave >= Math.max(now, tMin(cours[1])));
+    const x = tRetour(j, c, lieu, coupe).find(y => y.leave >= Math.max(now, tMin(cours[1])));
     if (x) html = `<span class="wt-ico">🏠</span><span class="wt-txt"><b>Retour : ${tHM(x.leave)}</b><small>F2 · ${esc(x.bus[2])} · maison à ${tHM(x.arrive)}</small></span><span class="wt-dans">${x.leave - now <= 0 ? 'Go !' : tAttente(x.leave - now)}</span>`;
   }
-  const trafic = await chargerTrafic(false);
+  const trafic = TRF;
   const nbAl = ((trafic && trafic.alertes) || []).filter(a => { const d = new Date(String(a.debut).replace(' ', 'T')), f = new Date(String(a.fin).replace(' ', 'T'));
     return (isNaN(d) || d <= maint) && (isNaN(f) || f >= maint); }).length;
   if (!html && !nbAl) { w.hidden = true; return; }
@@ -355,6 +375,7 @@ async function tPlanifier(demander) {
     const c = await tCfg();
     if (!c.alerte) return 0;
     const D = TRJ || await Stock.lire('trj_data', null);
+    if (!TRF) TRF = await Stock.lire('trf_data', null);
     if (!D || !D.jours) return 0;
     let perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted' && demander) perm = await LocalNotifications.requestPermissions();
@@ -364,7 +385,7 @@ async function tPlanifier(demander) {
       const jour = new Date(iso + 'T12:00:00'), cours = tCours(jour, c);
       if (!cours) continue;
       const lieu = tLieu(jour, c);
-      const best = [...tAller(j, c, lieu)].reverse().find(x => x.arrive <= tMin(cours[0]) - c.marge);
+      const best = [...tAller(j, c, lieu, tCoupeFn(tCoupures(jour)))].reverse().find(x => x.arrive <= tMin(cours[0]) - c.marge);
       if (!best) continue;
       const quand = new Date(iso + 'T00:00:00'); quand.setMinutes(best.leave - 5);
       if (quand <= new Date()) continue;
