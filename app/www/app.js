@@ -256,8 +256,10 @@ async function vueAccueil() {
   $('#vue').innerHTML = `
     <div class="salut"><span>${jour}</span></div>
     <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
-    <div class="w-notes" id="w-notes"></div>
-    <button class="w-trajet" id="w-trajet" hidden></button>
+    <div class="w-duo">
+      <div class="w-notes" id="w-notes"></div>
+      <button class="w-trajet" id="w-trajet" hidden></button>
+    </div>
     <div id="rappels"></div>
     <div class="grille-apps" id="grille">${ordre.map(a => `
       <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}

@@ -2,7 +2,7 @@
    Chaque note : texte, Important (en haut, en rouge), rappel facultatif (date + heure, notification même Jarvis fermé).
    Gardé sur l'iPhone (Stock). Chargé avant app.js : n'utilise ses outils qu'à l'appel. */
 
-const NOTES_MAX_WIDGET = 4;
+const NOTES_MAX_WIDGET = 3;
 const nTrier = l => [...l].sort((a, b) => (a.fait - b.fait) || (b.important - a.important) ||
   ((a.rappel || '9') < (b.rappel || '9') ? -1 : (a.rappel || '9') > (b.rappel || '9') ? 1 : 0) || b.cree - a.cree);
 async function nLire() { return await Stock.lire('notes', []); }
