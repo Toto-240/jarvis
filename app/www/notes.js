@@ -117,7 +117,7 @@ async function nPlanifier(demander) {
     if (perm.display !== 'granted') return null;
     const maint = new Date();
     const notifs = (await nLire()).filter(x => !x.fait && x.rappel && new Date(x.rappel) > maint)
-      .sort((a, b) => a.rappel < b.rappel ? -1 : 1).slice(0, 14)   // iOS : 64 au total (30 ciné + 20 repas + 14 notes)
+      .sort((a, b) => a.rappel < b.rappel ? -1 : 1).slice(0, 12)   // iOS : 64 au total (26 ciné + 18 repas + 12 notes + 8 trajets)
       .map((x, i) => ({id: 80000 + i, title: x.important ? '❗ Important' : '📝 Rappel',
         body: x.texte.slice(0, 180), schedule: {at: new Date(x.rappel), allowWhileIdle: true}, extra: {note: x.id}}));
     if (notifs.length) await LocalNotifications.schedule({notifications: notifs});

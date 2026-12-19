@@ -58,7 +58,7 @@ const Stock = {
 // ------------------------------------------------------------------ trousseau iOS (clé Transfert, jetons TMDB et GitHub)
 // Les secrets ne sont plus dans les réglages ordinaires : ils vont dans le trousseau, le coffre-fort chiffré de l'iPhone.
 // Si le trousseau répond mal, on les laisse là où ils étaient (jamais de perte).
-const SECRETS = ['te_cle', 'tmdb', 'gh_cine'];
+const SECRETS = ['te_cle', 'tmdb', 'gh_cine', 'gl_mdp'];
 async function trousseauRanger(val) {
   const reste = Object.assign({}, val);
   for (const s of SECRETS) {
@@ -109,7 +109,7 @@ const Verrou = {
 const REGLAGES_DEFAUT = {
   te_adresse: 'https://transfert.tom-paret.com', te_cle: '', te_appareil: 'iPhone Tom',
   tmdb: '', gh_cine: '', ecam_app: 'monecam://', ecam_web: 'https://toto-240.github.io/mon-ecam/',
-  code_tunnel: '', depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
+  gl_login: '', gl_mdp: '', code_tunnel: '', depots: 'Toto-240/jarvis, Toto-240/mon-ecam', notifs_cine: true
 };
 async function reglages() { return Object.assign({}, REGLAGES_DEFAUT, await Stock.lire('reglages', {})); }
 
@@ -126,6 +126,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/>')},
   {id: 'monpc', nom: 'Mon PC', desc: 'Processeur, mémoire, batterie… et actions à distance', coul: '#30d158',
    ico: SVG('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20M7 11h2.5l1.5-3 2 5 1.5-2H17"/>')},
+  {id: 'trajets', nom: 'Trajets', desc: "Maison ↔ ECAM en TCL et TER, en direct", coul: '#e2001a',
+   ico: SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1.5-3M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'actu', nom: 'Actu cyber', desc: 'Le journal de la cybersécurité, vérifié', coul: '#0a84ff',
@@ -152,7 +154,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -160,7 +162,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
@@ -177,6 +179,7 @@ const ICONES = {
   monpc: ['#3e4a5c', '#141a24', '<rect x="3.5" y="5" width="17" height="11.5" rx="1.6"/><path d="M1.8 19.5h20.4"/><path d="M6.5 11.5h2.8l1.6-3.2 2.2 5.4 1.6-2.2h2.8"/>', '#34d399'],
   fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
   alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
+  trajets: ['#ff4b5c', '#b0001a', '<rect x="5.5" y="3" width="13" height="14" rx="3" fill="rgba(255,255,255,.18)"/><path d="M5.5 10.5h13"/><path d="M8.5 20.5l1.6-3.5M15.5 20.5l-1.6-3.5"/><circle cx="9" cy="13.8" r=".9" fill="#fff"/><circle cx="15" cy="13.8" r=".9" fill="#fff"/><path d="M9.5 6h5"/>'],
   actu: ['#1f2937', '#030712', '<path d="M4 5.5h12.5v13a1.5 1.5 0 0 0 1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0"/><path d="M7 9h6.5M7 12h6.5M7 15h4"/>', '#38bdf8'],
   ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
   site: ['#43e97b', '#0f9b59', '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/>'],
@@ -254,6 +257,7 @@ async function vueAccueil() {
     <div class="salut"><span>${jour}</span></div>
     <button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>
     <div class="w-notes" id="w-notes"></div>
+    <button class="w-trajet" id="w-trajet" hidden></button>
     <div id="rappels"></div>
     <div class="grille-apps" id="grille">${ordre.map(a => `
       <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}
@@ -268,6 +272,7 @@ async function vueAccueil() {
   $('#w-meteo').onclick = () => aller('#meteo');
   widgetMeteo();
   widgetNotes();
+  widgetTrajet();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
   // transferts reçus
   nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});
@@ -1562,7 +1567,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 30)});   // iOS : 64 au total (30 ciné + 20 repas + 14 notes)
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 26)});   // iOS : 64 au total (26 ciné + 18 repas + 12 notes + 8 trajets)
   } catch (e) { console.warn('notifs', e); }
 }
 
@@ -1606,6 +1611,10 @@ async function vueReglages() {
       ${champ('gh_cine', 'Jeton GitHub (lecture seule de jarvis-cine) : cinéma et alternance', r.gh_cine, 'password', 'github_pat_…')}
       <p class="note" style="margin:6px 0 0">github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access : <b>Only jarvis-cine</b>. Permissions : <b>Contents : Read-only</b>.</p>
       <button class="btn sec plein" id="t-gh" style="margin-top:12px">Tester les séances</button></div>
+    <h2>🚌 Trajets (temps réel TCL)</h2><div class="carte">
+      ${champ('gl_login', 'Identifiant data.grandlyon.com (e-mail)', r.gl_login, 'email')}
+      ${champ('gl_mdp', 'Mot de passe data.grandlyon.com', r.gl_mdp, 'password')}
+      <p class="note" style="margin:6px 0 0">Seulement pour les prochains passages en direct. Rangé dans le trousseau de l'iPhone.</p></div>
     <h2>🎓 ECAM</h2><div class="carte">
       ${champ('ecam_app', 'Lien d\'ouverture de l\'app Mon ECAM (si elle en a un)', r.ecam_app, 'text', 'ex. monecam://')}
       ${champ('ecam_web', 'Sinon, adresse web', r.ecam_web, 'url')}</div>
@@ -1620,7 +1629,7 @@ async function vueReglages() {
     <h2>🔐 Sécurité</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
       <span>Face ID à chaque ouverture<br><small class="note">Redemandé à chaque fois que tu quittes Jarvis. Code de l'iPhone si Face ID échoue.</small></span>
       <input type="checkbox" id="faceid" ${Verrou.on ? 'checked' : ''} ${Securite ? '' : 'disabled'} style="width:24px;height:24px"></label>
-      <p class="note" style="margin:10px 0 0">${Securite ? '🔑 Ta clé Transfert et tes jetons TMDB et GitHub sont rangés dans le trousseau de l\'iPhone (chiffré).'
+      <p class="note" style="margin:10px 0 0">${Securite ? '🔑 Ta clé Transfert, tes jetons TMDB et GitHub et ton mot de passe Grand Lyon sont rangés dans le trousseau de l\'iPhone (chiffré).'
         : 'Face ID et trousseau : seulement dans l\'appli Jarvis installée.'}</p></div>
     <button class="btn plein" id="sauver">Enregistrer</button>
     <h2>Diagnostic</h2><div class="carte note" id="diag">…</div>
@@ -1673,10 +1682,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   planifierNotifsCine(false);
   rPlanifier(false);   // rappels Repas (décongélation selon le planning)
   nPlanifier(false);   // rappels des Notes
+  tPlanifier(false);   // « Pars dans 5 min » (Trajets)
   rafraichirListeCine(false).then(n => { if (n) { toast(n > 1 ? n + ' dates de sortie ont changé' : 'Une date de sortie a changé');
     if (!location.hash) afficher(); } });
   // toucher une notification de sortie ouvre la fiche du film
   try { LocalNotifications && LocalNotifications.addListener('localNotificationActionPerformed', a => {
     const ex = (a.notification && a.notification.extra) || {};
-    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); }); } catch (e) {}
+    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); else if (ex.trajet) aller('#trajets'); }); } catch (e) {}
 })();
