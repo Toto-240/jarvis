@@ -148,6 +148,7 @@ function aller(h) { location.hash = h; }
 window.addEventListener('hashchange', afficher);
 $('#retour').onclick = () => history.length > 1 ? history.back() : aller('');
 $('#btn-reglages').onclick = () => aller('#reglages');
+$('#btn-apps').onclick = () => aller('#apps');
 
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
@@ -164,6 +165,7 @@ async function afficher() {
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
+  $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
   catch (e) { $('#vue').innerHTML = `<div class="carte vide">Oups : ${esc(e.message)}</div>`; }
@@ -196,7 +198,8 @@ function iconeApp(id) {
 async function ordreApps() {
   const enr = await Stock.lire('accueil_ordre', []);
   const rang = id => { const k = enr.indexOf(id); return k < 0 ? 1000 + MINI_APPS.findIndex(a => a.id === id) : k; };
-  return [...MINI_APPS].sort((a, b) => rang(a.id) - rang(b.id));
+  // « Mes apps » n'est plus dans la grille : bouton en haut, à côté des Réglages
+  return MINI_APPS.filter(a => a.id !== 'apps').sort((a, b) => rang(a.id) - rang(b.id));
 }
 
 // ranger les icônes : appui long (ou « Ranger les icônes »), puis glisser ; « Terminé » pour enregistrer
@@ -293,7 +296,7 @@ async function vueAccueil() {
     const maj = await verifierMiseAJour();
     if (maj) {
       $('#rappels').innerHTML = `<button class="maj-bandeau" onclick="aller('#apps')">⬇︎ Jarvis ${esc(maj)} est disponible · <b>Installer</b></button>`;
-      pastille('apps', 1);
+      $('#badge-apps-barre').hidden = false;
     }
   } catch (e) {}
 }
