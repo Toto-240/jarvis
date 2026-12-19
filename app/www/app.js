@@ -785,13 +785,25 @@ async function chargerAlternance(forcer) {
   return ALT;
 }
 async function nouvellesOffres() {
+  // pastille : seulement les offres propres à iziA pas encore vues
   const d = await chargerAlternance(false); const vus = new Set(await Stock.lire('alt_vus', []));
-  return (d.offres || []).filter(o => !vus.has(String(o.id))).length;
+  return (d.izia || []).filter(o => !vus.has(String(o.id))).length;
 }
 function quandOffre(iso) {
   if (!iso) return '';
   const j = Math.round((new Date(aujourdhui() + 'T12:00') - new Date(iso + 'T12:00')) / 864e5);
   return j <= 0 ? "aujourd'hui" : j === 1 ? 'hier' : j < 31 ? `il y a ${j} j` : new Date(iso + 'T12:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'});
+}
+function carteOffre(o, vus, smax, marquerNouveau = true) {
+  return `<button class="rangee offre" data-id="${esc(o.id)}" data-lien="${esc(o.lien)}">
+    <span class="logo-ent">${o.logo ? `<img src="${esc(o.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc((o.entreprise || '?')[0])}</b></span>
+    <span class="txt"><span>${marquerNouveau && !vus.has(String(o.id)) ? '<i class="pastille-new">Nouveau</i>' : ''}${esc(o.titre)}
+      <small>${esc(o.entreprise)}${o.ville ? ' · ' + esc(o.ville) : ''}${o.date ? ' · ' + esc(quandOffre(o.date)) : ''}</small>
+      ${o.type ? `<span class="raisons"><em class="izia-type">⭐ ${esc(o.type)}</em>${o.pour_toi === false ? '<em class="hors">Hors de ton cursus</em>' : ''}</span>` : ''}
+      <span class="raisons">${(o.raisons || []).map(r => `<em>${esc(r)}</em>`).join('')}</span>
+      ${smax ? `<span class="jauge"><span style="width:${Math.round(100 * (o.score || 0) / smax)}%"></span></span>` : ''}</span>
+      <i class="chevron"></i></span>
+  </button>`;
 }
 async function vueAlternance() {
   const zone = $('#vue');
@@ -800,37 +812,42 @@ async function vueAlternance() {
   try { d = await chargerAlternance(false); }
   catch (e) { zone.innerHTML = `<div class="carte vide">${esc(e.message)}<br><br><button class="btn sec petit" onclick="aller('#reglages')">Ouvrir les Réglages</button></div>`; return; }
   if (!ALT_ZONE) ALT_ZONE = await Stock.lire('alt_zone', 'lyon');
+  const ailleursOuvert = await Stock.lire('alt_ailleurs', false);
   const vus = new Set(await Stock.lire('alt_vus', []));
+  const izia = d.izia || [];
   const toutes = d.offres || [];
   const filtre = o => ALT_ZONE === 'toutes' || (ALT_ZONE === 'lyon' ? o.zone === 'lyon' : o.zone !== 'autre');
   const liste = toutes.filter(filtre);
   const nb = z => toutes.filter(o => z === 'toutes' || (z === 'lyon' ? o.zone === 'lyon' : o.zone !== 'autre')).length;
-  const nouv = liste.filter(o => !vus.has(String(o.id))).length;
+  const nouvIzia = izia.filter(o => !vus.has(String(o.id))).length;
   const maj = d.maj ? new Date(d.maj).toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '?';
   const smax = Math.max(1, ...toutes.map(o => o.score || 0));
   zone.innerHTML = `
-    <div class="onglets">${[['lyon', 'Lyon'], ['aura', 'Rhône-Alpes'], ['toutes', 'Toutes']].map(([k, n]) =>
-      `<button class="onglet${k === ALT_ZONE ? ' actif' : ''}" data-z="${k}">${n} <small>${nb(k)}</small></button>`).join('')}</div>
-    ${nouv ? `<div class="ligne" style="justify-content:space-between;margin:0 2px 10px"><span class="note">${nouv} nouvelle${nouv > 1 ? 's' : ''} offre${nouv > 1 ? 's' : ''}</span>
-      <button class="btn sec petit" id="tout-vu">Tout marquer comme vu</button></div>` : ''}
-    ${liste.length ? `<div class="liste offres">${liste.map(o => `
-      <button class="rangee offre" data-id="${esc(o.id)}" data-lien="${esc(o.lien)}">
-        <span class="logo-ent">${o.logo ? `<img src="${esc(o.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc((o.entreprise || '?')[0])}</b></span>
-        <span class="txt"><span>${!vus.has(String(o.id)) ? '<i class="pastille-new">Nouveau</i>' : ''}${esc(o.titre)}
-          <small>${esc(o.entreprise)}${o.ville ? ' · ' + esc(o.ville) : ''}${o.date ? ' · ' + esc(quandOffre(o.date)) : ''}</small>
-          <span class="raisons">${(o.raisons || []).map(r => `<em>${esc(r)}</em>`).join('')}</span>
-          <span class="jauge"><span style="width:${Math.round(100 * (o.score || 0) / smax)}%"></span></span></span>
-          <i class="chevron"></i></span>
-      </button>`).join('')}</div>` : '<div class="carte vide">Aucune offre ici pour l\'instant.<br>Essaie « Rhône-Alpes » ou « Toutes ».</div>'}
-    <p class="source">Mis à jour ${esc(maj)} · <a href="#" id="maj-alt">Actualiser</a><br>Offres iziA triées selon ton cursus (S1 + S2) · touche une offre pour l'ouvrir dans iziA</p>`;
+    <h2 style="margin-top:4px">⭐ Offres iziA${izia.length ? ' · ' + izia.length : ''}</h2>
+    ${izia.length ? `
+      ${nouvIzia ? `<div class="ligne" style="justify-content:space-between;margin:0 2px 10px"><span class="note">${nouvIzia} nouvelle${nouvIzia > 1 ? 's' : ''}</span>
+        <button class="btn sec petit" id="tout-vu">Tout marquer comme vu</button></div>` : ''}
+      <div class="liste offres">${izia.map(o => carteOffre(o, vus, 0)).join('')}</div>`
+    : `<div class="carte vide alt-vide"><b>Aucune offre propre à iziA pour l'instant</b><br>
+        Ce sont les offres déposées par les entreprises partenaires de l'ECAM ou suggérées par ton CFA, et nulle part ailleurs.
+        Le robot vérifie toutes les 2 heures et <b>te prévient dès qu'il y en a une</b>.</div>`}
+    <p class="source">Mis à jour ${esc(maj)} · <a href="#" id="maj-alt">Actualiser</a></p>
+    <button class="alt-ailleurs" id="alt-ailleurs">${ailleursOuvert ? '▾' : '▸'} Offres récupérées ailleurs <small>LinkedIn, Indeed, Hellowork… · ${toutes.length}</small></button>
+    ${ailleursOuvert ? `
+      <div class="onglets">${[['lyon', 'Lyon'], ['aura', 'Rhône-Alpes'], ['toutes', 'Toutes']].map(([k, n]) =>
+        `<button class="onglet${k === ALT_ZONE ? ' actif' : ''}" data-z="${k}">${n} <small>${nb(k)}</small></button>`).join('')}</div>
+      ${liste.length ? `<div class="liste offres">${liste.map(o => carteOffre(o, vus, smax, false)).join('')}</div>`
+        : '<div class="carte vide">Aucune offre ici pour l\'instant.<br>Essaie « Rhône-Alpes » ou « Toutes ».</div>'}
+      <p class="source">Annonces d'autres sites qu'iziA reprend automatiquement, triées selon ton cursus. Pas de notification pour celles-ci.</p>` : ''}`;
   zone.querySelectorAll('[data-z]').forEach(b => b.onclick = async () => { ALT_ZONE = b.dataset.z; await Stock.ecrire('alt_zone', ALT_ZONE); vueAlternance(); });
+  $('#alt-ailleurs').onclick = async () => { await Stock.ecrire('alt_ailleurs', !ailleursOuvert); vueAlternance(); };
   zone.querySelectorAll('.offre').forEach(b => b.onclick = async () => {
     const v = await Stock.lire('alt_vus', []); if (!v.includes(b.dataset.id)) { v.push(b.dataset.id); await Stock.ecrire('alt_vus', v.slice(-3000)); }
     b.querySelector('.pastille-new')?.remove();
     ouvrirLien(b.dataset.lien, true);   // dans Safari, où tu es déjà connecté à iziA
   });
   if ($('#tout-vu')) $('#tout-vu').onclick = async () => {
-    const v = new Set(await Stock.lire('alt_vus', [])); toutes.forEach(o => v.add(String(o.id)));
+    const v = new Set(await Stock.lire('alt_vus', [])); izia.forEach(o => v.add(String(o.id)));
     await Stock.ecrire('alt_vus', [...v].slice(-3000)); vueAlternance();
   };
   $('#maj-alt').onclick = async e => { e.preventDefault(); try { await chargerAlternance(true); toast('Offres à jour ✓'); } catch (x) { toast(x.message, true); } vueAlternance(); };

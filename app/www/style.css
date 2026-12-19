@@ -492,3 +492,12 @@ body.rangement .app-badge{display:none}
 .ac-src:last-child{border:0}
 .ac-src em{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;background:#30d158;color:#fff;border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:2px}
 .ac-src small{color:var(--doux);font-size:13px;flex:none}
+
+/* ===== Alternance : offres iziA ===== */
+.alt-vide{line-height:1.5;font-size:14px}
+.alt-vide b:first-child{font-size:16px;color:var(--texte)}
+.raisons em.izia-type{background:rgba(255,204,0,.18);color:#b8860b}
+@media (prefers-color-scheme:dark){.raisons em.izia-type{color:#ffd60a}}
+.raisons em.hors{background:var(--carte2);color:var(--doux)}
+.alt-ailleurs{display:block;width:100%;text-align:left;border:0;background:var(--carte);color:var(--texte);border-radius:12px;padding:12px 14px;margin:18px 0 10px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+.alt-ailleurs small{display:block;font-weight:400;color:var(--doux);font-size:12px;margin-top:2px}
