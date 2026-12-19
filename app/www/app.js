@@ -128,6 +128,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20M7 11h2.5l1.5-3 2 5 1.5-2H17"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
+  {id: 'actu', nom: 'Actu cyber', desc: 'Le journal de la cybersécurité, vérifié', coul: '#0a84ff',
+   ico: SVG('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')},
   {id: 'alternance', nom: 'Alternance', desc: 'Offres iziA faites pour toi', coul: '#30b0c7',
    ico: SVG('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/>')},
   {id: 'ecam', nom: 'Mon ECAM', desc: "Ouvrir l'appli", coul: '#ff9500',
@@ -150,7 +152,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -158,7 +160,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
@@ -175,12 +177,13 @@ const ICONES = {
   monpc: ['#3e4a5c', '#141a24', '<rect x="3.5" y="5" width="17" height="11.5" rx="1.6"/><path d="M1.8 19.5h20.4"/><path d="M6.5 11.5h2.8l1.6-3.2 2.2 5.4 1.6-2.2h2.8"/>', '#34d399'],
   fichiers: ['#f7b733', '#fc4a1a', '<path d="M5 8.5h14v10A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5z"/><path d="M4 5.5h16v3H4z"/><path d="M10 12h4"/>'],
   alternance: ['#a18cd1', '#6a3de8', '<path d="M9 3.5h6l-1.2 3h-3.6z"/><path d="M10.2 6.5 8 16l4 4.5 4-4.5-2.2-9.5"/><path d="M12 9.5v6"/>'],
+  actu: ['#1f2937', '#030712', '<path d="M4 5.5h12.5v13a1.5 1.5 0 0 0 1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0"/><path d="M7 9h6.5M7 12h6.5M7 15h4"/>', '#38bdf8'],
   ecam: ['#4568dc', '#1e2a78', '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-4.2"/><path d="M21.5 9.5v5"/>'],
   site: ['#43e97b', '#0f9b59', '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/>'],
   code: ['#2b3245', '#0b0f19', '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5-3 2.5M12 15.5h5"/>', '#22d3ee'],
   apps: ['#f093fb', '#d0367a', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6M14 17l2.75 2.75L19.5 17"/>'],
 };
-const NOMS_COURTS = {monpc: 'Mon PC', cinema: 'Cinéma', ecam: 'Mon ECAM', site: 'Mon site', apps: 'Mes apps'};
+const NOMS_COURTS = {actu: 'Actu', monpc: 'Mon PC', cinema: 'Cinéma', ecam: 'Mon ECAM', site: 'Mon site', apps: 'Mes apps'};
 function iconeApp(id) {
   const [a, b, dessin, trait] = ICONES[id] || ['#8e8e93', '#636366', '<circle cx="12" cy="12" r="6"/>'];
   return `<span class="app-ico" style="background:linear-gradient(145deg,${a},${b})"><svg viewBox="0 0 24 24" fill="none" stroke="${trait || '#fff'}"
@@ -274,6 +277,8 @@ async function vueAccueil() {
   pastille('cinema', liste.filter(f => f.date && f.date >= auj && f.date <= dans7).length);
   // alternance : nouvelles offres pas encore vues
   nouvellesOffres().then(n => pastille('alternance', n)).catch(() => {});
+  // actu cyber : actus des dernières 24 h pas encore lues
+  actusNonLues().then(n => pastille('actu', n)).catch(() => {});
   // repas : articles à acheter pour les 7 prochains jours
   repasACheter().then(n => pastille('repas', n)).catch(() => {});
   // mise à jour de Jarvis
