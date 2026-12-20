@@ -711,3 +711,4 @@ body.rangement .app-badge{display:none}
 .d-liste-act button{border:0;border-bottom:1px solid var(--sep);background:none;color:var(--texte);text-align:left;padding:13px 4px;font-size:15.5px;cursor:pointer;font-family:inherit}
 .d-liste-act button:disabled{opacity:.5}
 .d-liste-act .d-rouge{color:#ff453a}
+.d-gros.d-off{background:var(--carte)!important;color:var(--doux)!important;border:1.5px dashed var(--sep)}

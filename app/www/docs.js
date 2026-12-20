@@ -111,9 +111,10 @@ async function vueDocs() {
   const liste = index.filter(d => (D_DOSSIER === 'tous' || d.dossier === D_DOSSIER) && (!q || dNorm(d.nom + ' ' + d.texte).includes(q)))
     .sort((a, b) => b.date - a.date);
   const total = index.reduce((s, d) => s + (d.octets || 0), 0);
+  const camOn = await Stock.lire('camera_on', true);
   zone.innerHTML = `
     <div class="d-actions">
-      <button class="d-gros" id="d-scan"><span>📷</span>Scanner</button>
+      <button class="d-gros${camOn ? '' : ' d-off'}" id="d-scan"><span>${camOn ? '📷' : '🚫'}</span>${camOn ? 'Scanner' : 'Caméra coupée'}</button>
       <button class="d-gros" id="d-photo"><span>🖼</span>Photo ou capture</button>
       <button class="d-gros" id="d-import"><span>📥</span>Importer</button>
     </div>
@@ -150,6 +151,14 @@ async function vueDocs() {
 
 // ---------- nouvelles pages : scanner ou photos
 async function dScanner() {
+  if (!(await Stock.lire('camera_on', true))) {
+    rFeuille(`<div class="r-ftete"><b>🚫 Appareil photo désactivé</b><button class="btn sec petit" onclick="rFermer()">Fermer</button></div>
+      <p>Tu as désactivé l'appareil photo dans Jarvis. Le scanner ne peut pas s'ouvrir.</p>
+      <p class="note">Tu peux quand même transformer une photo de ta galerie avec « Photo ou capture ».</p>
+      <button class="btn plein" id="cam-on">Réactiver l'appareil photo</button>`);
+    $('#cam-on').onclick = async () => { await Stock.ecrire('camera_on', true); rFermer(); toast('Appareil photo réactivé 📷'); vueDocs(); };
+    return;
+  }
   if (!Docs()) return toast('Le scanner arrive avec la mise à jour de Jarvis (module Documents)', true);
   try {
     const r = await Docs().scanner();

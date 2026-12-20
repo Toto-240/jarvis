@@ -1672,6 +1672,11 @@ async function vueReglages() {
       <span>Sorties des films de ma liste<br><small class="note">La veille à 19 h et le jour J à 9 h</small></span>
       <input type="checkbox" id="notifs_cine" ${r.notifs_cine ? 'checked' : ''} style="width:24px;height:24px"></label></div>
     ${await htmlSauvegarde()}
+    <h2>📷 Appareil photo</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
+      <span>Jarvis peut utiliser l'appareil photo<br><small class="note">Pour le scanner de Documents. Désactivé : Jarvis ne l'ouvre jamais.</small></span>
+      <input type="checkbox" id="camera_on" ${(await Stock.lire('camera_on', true)) ? 'checked' : ''} style="width:24px;height:24px"></label>
+      <p class="note" style="margin:10px 0 6px">Pour retirer aussi l'autorisation à iOS : Réglages de l'iPhone › Jarvis › Appareil photo.</p>
+      <button class="btn sec petit" id="ouvrir-reglages-ios">Ouvrir les Réglages de l'iPhone</button></div>
     <h2>🔐 Sécurité</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
       <span>Face ID à chaque ouverture<br><small class="note">Redemandé à chaque fois que tu quittes Jarvis. Code de l'iPhone si Face ID échoue.</small></span>
       <input type="checkbox" id="faceid" ${Verrou.on ? 'checked' : ''} ${Securite ? '' : 'disabled'} style="width:24px;height:24px"></label>
@@ -1689,6 +1694,11 @@ async function vueReglages() {
   const lire = () => { const o = Object.assign({}, r); Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
     if (el) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
   brancherSauvegarde();
+  $('#camera_on').onchange = async e => { await Stock.ecrire('camera_on', e.target.checked); toast(e.target.checked ? 'Appareil photo autorisé dans Jarvis 📷' : 'Appareil photo désactivé dans Jarvis 🚫'); };
+  $('#ouvrir-reglages-ios').onclick = async () => {
+    try { if (AppLauncher) { await AppLauncher.openUrl({url: 'app-settings:'}); return; } } catch (e) {}
+    toast("Ouvre Réglages › Jarvis sur l'iPhone", true);
+  };
   $('#faceid').onchange = async e => {
     const voulu = e.target.checked;
     e.target.checked = !voulu;   // on ne change qu'après Face ID réussi
