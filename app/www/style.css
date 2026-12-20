@@ -675,3 +675,5 @@ body.rangement .app-badge{display:none}
 .s-version{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--sep);background:none;color:var(--texte);padding:12px 4px;font-size:15px;text-align:left;cursor:pointer;font-family:inherit}
 .s-version small{color:var(--doux);font-size:12.5px}
 .s-attention{background:rgba(255,159,10,.14);border-radius:10px;padding:10px 12px;font-size:14px}
+.ac-grave{background:rgba(255,59,48,.12);border:1.5px solid rgba(255,59,48,.45);border-radius:14px;padding:11px 13px;margin:14px 0 4px;font-size:14.5px;line-height:1.45}
+.ac-grave small{color:var(--doux);font-size:12.5px}

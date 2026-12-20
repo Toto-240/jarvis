@@ -41,6 +41,7 @@ function actuQuand(iso) {
 }
 function actuNbSources(a) { const n = a.sources.length; return n > 1 ? `${n} sources` : a.sources[0].nom; }
 function actuEtiquette(a) {
+  if (a.grave) return '<span class="ac-tag rouge">🚨 Faille grave</span>';
   if ((a.cves_exploitees || []).length) return '<span class="ac-tag rouge">Exploitée</span>';
   const t = (a.themes || []).find(x => x !== 'france') || a.themes?.[0];
   return t ? `<span class="ac-tag">${ACTU_THEMES[t][1].replace(/s$/, '')}</span>` : '';
@@ -117,6 +118,7 @@ async function vueActuArticle(id) {
     <p class="ac-det-date">${esc(new Date(a.date).toLocaleString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}))}${a.maj && a.maj !== a.date ? ` · suivi ${esc(actuQuand(a.maj))}` : ''}</p>
     <p class="ac-det-resume">${esc(a.resume)}</p>
     <button class="btn plein" id="ac-lire">Lire l'article complet · ${esc(principale.nom)}</button>
+    ${a.grave ? `<div class="ac-grave">🚨 <b>Faille grave</b> · ${esc(a.grave)}<br><small>Mets à jour les appareils ou logiciels concernés si tu en utilises.</small></div>` : ''}
     <h2>Vérification</h2>
     <div class="carte ac-verifs">${(a.verifs || []).map(v => `<div><i>✓</i>${esc(v)}</div>`).join('')}</div>
     ${(a.cves || []).length ? `<h2>Failles citées</h2><div class="ac-cves">${a.cves.map(c => `<button class="ac-cve${(a.cves_exploitees || []).includes(c) ? ' rouge' : ''}" data-cve="${esc(c)}">${esc(c)}${(a.cves_exploitees || []).includes(c) ? ' · exploitée' : ''}</button>`).join('')}</div>` : ''}
