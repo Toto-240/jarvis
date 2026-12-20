@@ -14,7 +14,8 @@
     "@capacitor/local-notifications": "latest",
     "@capacitor/preferences": "latest",
     "@capacitor/share": "latest",
-    "jarvis-securite": "file:plugins/securite"
+    "jarvis-securite": "file:plugins/securite",
+    "jarvis-documents": "file:plugins/documents"
   },
   "devDependencies": {
     "@capacitor/cli": "latest"

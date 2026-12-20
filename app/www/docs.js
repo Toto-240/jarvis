@@ -1,0 +1,375 @@
+/* Jarvis — Documents : scanner un document, transformer une photo ou une capture en PDF / Word / texte / image,
+   compresser, ranger dans des dossiers, retrouver (recherche dans le texte), ouvrir / surligner / signer sans Adobe.
+   Le travail sur l'iPhone (scanner, lecture du texte, PDF, lecteur) passe par le module natif « Documents ».
+   Les fichiers sont dans Fichiers › Sur mon iPhone › Jarvis › Mes documents.
+   Chargé avant app.js : n'utilise ses outils (Stock, Filesystem, Share, rFeuille…) qu'à l'appel. */
+
+const D_RACINE = 'Mes documents';
+const D_DOSSIERS = ['Cours', 'Alternance', 'Administratif', 'Divers'];
+const D_COMPRESSION = {leger: ['Léger', 0.85, 2400], moyen: ['Moyen', 0.65, 1700], fort: ['Fort', 0.45, 1200]};
+const D_FORMATS = {pdf: '📄 PDF', docx: '📝 Word', txt: '🔤 Texte', jpg: '🖼 Image'};
+const D_ICONES = {pdf: '📄', docx: '📝', doc: '📝', txt: '🔤', jpg: '🖼', jpeg: '🖼', png: '🖼', heic: '🖼', xlsx: '📊', pptx: '📽', autre: '📎'};
+let D_DOSSIER = 'tous', D_RECH = '', D_MINI = null;
+const Docs = () => plugin('Documents');
+
+const dExt = nom => (String(nom).split('.').pop() || '').toLowerCase();
+const dTaille = o => o >= 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko';
+const dNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const dPropre = s => String(s || '').replace(/[\\/:*?"<>|#%&{}$!'@+`=]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Document';
+async function dIndex() { return await Stock.lire('docs_index', []); }
+async function dSauverIndex(l) { await Stock.ecrire('docs_index', l); }
+async function dDossiers() { return await Stock.lire('docs_dossiers', D_DOSSIERS); }
+async function dUri(chemin, dir = 'DOCUMENTS') { return (await Filesystem.getUri({path: chemin, directory: dir})).uri; }
+async function dExiste(chemin) { try { await Filesystem.stat({path: chemin, directory: 'DOCUMENTS'}); return true; } catch (e) { return false; } }
+async function dCheminLibre(dossier, nom, ext) {
+  let base = `${D_RACINE}/${dossier}/${dPropre(nom)}`, c = `${base}.${ext}`, i = 2;
+  while (await dExiste(c)) c = `${base} (${i++}).${ext}`;
+  return c;
+}
+async function dMinis() { if (!D_MINI) D_MINI = await Stock.lire('docs_mini', {}); return D_MINI; }
+async function dMiniature(doc) {
+  const m = await dMinis();
+  if (m[doc.id]) return m[doc.id];
+  if (!Docs() || !['pdf', 'jpg', 'jpeg', 'png', 'heic'].includes(doc.type)) return '';
+  try {
+    const r = await Docs().miniature({chemin: await dUri(doc.chemin), taille: 200});
+    if (r.image) {
+      m[doc.id] = r.image;
+      const cles = Object.keys(m); if (cles.length > 120) delete m[cles[0]];
+      await Stock.ecrire('docs_mini', m);
+    }
+    return r.image || '';
+  } catch (e) { return ''; }
+}
+
+// les fichiers mis à la main dans Fichiers › Jarvis › Mes documents apparaissent aussi
+async function dSynchroniser() {
+  if (!Filesystem) return dIndex();
+  const index = await dIndex(), vus = new Set(), dossiers = await dDossiers();
+  let lus = [];
+  try { lus = (await Filesystem.readdir({path: D_RACINE, directory: 'DOCUMENTS'})).files; } catch (e) {
+    try { await Filesystem.mkdir({path: D_RACINE + '/Divers', directory: 'DOCUMENTS', recursive: true}); } catch (x) {}
+  }
+  for (const d of lus.filter(x => x.type === 'directory')) {
+    if (!dossiers.includes(d.name)) dossiers.push(d.name);
+    let fichiers = [];
+    try { fichiers = (await Filesystem.readdir({path: `${D_RACINE}/${d.name}`, directory: 'DOCUMENTS'})).files; } catch (e) {}
+    for (const f of fichiers.filter(x => x.type !== 'directory' && !x.name.startsWith('.'))) {
+      const chemin = `${D_RACINE}/${d.name}/${f.name}`;
+      vus.add(chemin);
+      if (!index.some(x => x.chemin === chemin)) {
+        index.push({id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nom: f.name.replace(/\.[^.]+$/, ''), dossier: d.name,
+          chemin, type: dExt(f.name), octets: f.size || 0, date: f.mtime || Date.now(), texte: '', source: 'fichiers'});
+      }
+    }
+  }
+  const garde = lus.length ? index.filter(x => vus.has(x.chemin)) : index;
+  await Stock.ecrire('docs_dossiers', dossiers);
+  await dSauverIndex(garde);
+  return garde;
+}
+
+// ---------- Word (.docx) fait à la main : un petit zip « stocké » (sans compression)
+function dCrc32(o) {
+  let t = dCrc32.t; if (!t) { t = dCrc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } }
+  let c = 0xFFFFFFFF; for (let i = 0; i < o.length; i++) c = t[(c ^ o[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function dZip(fichiers) {
+  const enc = new TextEncoder(), morceaux = [], central = []; let decalage = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [nom, contenu] of fichiers) {
+    const n = enc.encode(nom), d = enc.encode(contenu), crc = dCrc32(d);
+    const tete = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+    morceaux.push(new Uint8Array(tete), n, d);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(d.length), ...u32(d.length),
+      ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(decalage)]), n);
+    decalage += tete.length + n.length + d.length;
+  }
+  const tailleCentral = central.reduce((s, x) => s + x.length, 0);
+  const fin = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(fichiers.length), ...u16(fichiers.length), ...u32(tailleCentral), ...u32(decalage), ...u16(0)]);
+  return new Blob([...morceaux, ...central, fin], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+function dDocx(titre, texte) {
+  const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const para = t => `<w:p>${t.split('\n').map((l, i) => (i ? '<w:r><w:br/></w:r>' : '') + `<w:r><w:t xml:space="preserve">${x(l)}</w:t></w:r>`).join('')}</w:p>`;
+  const corps = `<w:p><w:pPr><w:spacing w:after="200"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t xml:space="preserve">${x(titre)}</w:t></w:r></w:p>`
+    + (texte.trim() ? texte.split(/\n{2,}/).map(para).join('') : para('(aucun texte trouvé)'));
+  return dZip([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${corps}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+  ]);
+}
+
+// ---------- page principale
+async function vueDocs() {
+  const zone = $('#vue');
+  if (!Filesystem) { zone.innerHTML = '<div class="carte vide">Documents marche dans l\'app sur l\'iPhone.</div>'; return; }
+  const index = await dSynchroniser();
+  const dossiers = await dDossiers();
+  const q = dNorm(D_RECH);
+  const liste = index.filter(d => (D_DOSSIER === 'tous' || d.dossier === D_DOSSIER) && (!q || dNorm(d.nom + ' ' + d.texte).includes(q)))
+    .sort((a, b) => b.date - a.date);
+  const total = index.reduce((s, d) => s + (d.octets || 0), 0);
+  zone.innerHTML = `
+    <div class="d-actions">
+      <button class="d-gros" id="d-scan"><span>📷</span>Scanner</button>
+      <button class="d-gros" id="d-photo"><span>🖼</span>Photo ou capture</button>
+      <button class="d-gros" id="d-import"><span>📥</span>Importer</button>
+    </div>
+    <input type="file" id="d-in-photo" accept="image/*" multiple hidden>
+    <input type="file" id="d-in-import" accept=".pdf,.docx,.doc,.txt,.rtf,.xlsx,.xls,.pptx,.jpg,.jpeg,.png,.heic,application/pdf,image/*" multiple hidden>
+    <input type="search" id="d-rech" class="d-rech" placeholder="🔍 Rechercher (nom ou texte du document)" value="${esc(D_RECH)}">
+    <div class="d-dossiers">${['tous', ...dossiers].map(d => `<button class="d-dos${d === D_DOSSIER ? ' on' : ''}" data-d="${esc(d)}">${d === 'tous' ? 'Tous' : '📁 ' + esc(d)}
+      <small>${d === 'tous' ? index.length : index.filter(x => x.dossier === d).length}</small></button>`).join('')}<button class="d-dos" id="d-newdos">＋</button></div>
+    ${liste.length ? `<div class="d-grille">${liste.map(d => `<button class="d-doc" data-id="${esc(d.id)}">
+        <span class="d-mini" data-mini="${esc(d.id)}"><i>${D_ICONES[d.type] || D_ICONES.autre}</i></span>
+        <b>${esc(d.nom)}</b><small>${esc(d.type.toUpperCase())} · ${dTaille(d.octets || 0)}${d.pages ? ' · ' + d.pages + ' p.' : ''}</small>
+        <small>${esc(new Date(d.date).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}))} · ${esc(d.dossier)}</small></button>`).join('')}</div>`
+      : `<div class="carte vide">${index.length ? 'Aucun document ici.' : 'Aucun document pour l\'instant.<br>Scanne une feuille, transforme une photo ou importe un PDF.'}</div>`}
+    <p class="source">${index.length} document${index.length > 1 ? 's' : ''} · ${dTaille(total)} · dans Fichiers › Jarvis › ${D_RACINE}</p>`;
+  $('#d-scan').onclick = dScanner;
+  $('#d-photo').onclick = () => $('#d-in-photo').click();
+  $('#d-import').onclick = () => $('#d-in-import').click();
+  $('#d-in-photo').onchange = e => dDepuisPhotos([...e.target.files]);
+  $('#d-in-import').onchange = e => dImporter([...e.target.files]);
+  $('#d-rech').oninput = e => { D_RECH = e.target.value; clearTimeout(window.__dRech); window.__dRech = setTimeout(async () => { await vueDocs(); const r = $('#d-rech'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } }, 250); };
+  zone.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { D_DOSSIER = b.dataset.d; vueDocs(); });
+  $('#d-newdos').onclick = async () => {
+    const nom = dPropre(prompt('Nom du nouveau dossier :') || '');
+    if (!nom || nom === 'Document') return;
+    const l = await dDossiers(); if (l.includes(nom)) return toast('Ce dossier existe déjà', true);
+    try { await Filesystem.mkdir({path: `${D_RACINE}/${nom}`, directory: 'DOCUMENTS', recursive: true}); } catch (e) {}
+    l.push(nom); await Stock.ecrire('docs_dossiers', l); D_DOSSIER = nom; vueDocs();
+  };
+  zone.querySelectorAll('.d-doc').forEach(b => b.onclick = () => dFeuilleDoc(b.dataset.id));
+  for (const d of liste.slice(0, 60)) {
+    dMiniature(d).then(src => { const el = document.querySelector(`[data-mini="${CSS.escape(d.id)}"]`); if (src && el) el.innerHTML = `<img src="${src}" alt="">`; });
+  }
+}
+
+// ---------- nouvelles pages : scanner ou photos
+async function dScanner() {
+  if (!Docs()) return toast('Le scanner arrive avec la mise à jour de Jarvis (module Documents)', true);
+  try {
+    const r = await Docs().scanner();
+    if (r.pages && r.pages.length) dFeuilleNouveau(r.pages, r.titre && !/^(Scanned Document|Document numérisé)/i.test(r.titre) ? r.titre : '', 'scan');
+  } catch (e) { if (!/annul/i.test(String(e.message || e))) toast('Scanner : ' + (e.message || e), true); }
+}
+async function dDepuisPhotos(fichiers) {
+  if (!fichiers.length) return;
+  const pages = [];
+  for (const [i, f] of fichiers.entries()) {
+    const data = await blobVersBase64(f);
+    const res = await Filesystem.writeFile({path: `jarvis-photos/${Date.now()}-${i}.jpg`, data, directory: 'CACHE', recursive: true});
+    pages.push(res.uri);
+  }
+  dFeuilleNouveau(pages, fichiers.length === 1 ? fichiers[0].name.replace(/\.[^.]+$/, '').replace(/^IMG_\d+$/i, '') : '', 'photo');
+}
+
+async function dFeuilleNouveau(pages, titre, source) {
+  const dossiers = await dDossiers();
+  const choix = Object.assign({format: 'pdf', compression: 'moyen', noirBlanc: false, dossier: D_DOSSIER !== 'tous' ? D_DOSSIER : 'Divers'},
+    await Stock.lire('docs_choix', {}));
+  if (!dossiers.includes(choix.dossier)) choix.dossier = dossiers[0];
+  const defaut = titre || `${source === 'scan' ? 'Scan' : 'Photo'} du ${new Date().toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'})} ${new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}).replace(':', 'h')}`;
+  rFeuille(`<div class="r-ftete"><b>Nouveau document · ${pages.length} page${pages.length > 1 ? 's' : ''}</b><button class="btn sec petit" id="dn-x">Annuler</button></div>
+    <div class="d-pages">${pages.map((p, i) => `<span class="d-page" data-p="${i}"><i>${i + 1}</i></span>`).join('')}</div>
+    <label class="d-lab">Nom</label><input id="dn-nom" value="${esc(defaut)}" autocomplete="off">
+    <label class="d-lab">Format</label><div class="d-choix" id="dn-format">${Object.entries(D_FORMATS).map(([k, n]) => `<button data-v="${k}" class="${k === choix.format ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <p class="note d-aide" id="dn-aide"></p>
+    <div id="dn-comp-bloc"><label class="d-lab">Taille</label><div class="d-choix" id="dn-comp">${Object.entries(D_COMPRESSION).map(([k, v]) => `<button data-v="${k}" class="${k === choix.compression ? 'on' : ''}">${v[0]}</button>`).join('')}</div>
+      <label class="ligne d-nb"><input type="checkbox" id="dn-nb" ${choix.noirBlanc ? 'checked' : ''}> Noir et blanc (plus léger, idéal pour du texte)</label></div>
+    <label class="d-lab">Dossier</label><div class="d-choix d-choix-dos" id="dn-dos">${dossiers.map(d => `<button data-v="${esc(d)}" class="${d === choix.dossier ? 'on' : ''}">${esc(d)}</button>`).join('')}</div>
+    <button class="btn plein" id="dn-ok" style="margin-top:14px">Enregistrer</button>`);
+  // miniatures des pages
+  pages.forEach(async (p, i) => {
+    try { const r = Docs() ? await Docs().miniature({chemin: p, taille: 120}) : null; const el = document.querySelector(`.d-page[data-p="${i}"]`); if (r && r.image && el) el.innerHTML = `<img src="${r.image}" alt=""><i>${i + 1}</i>`; } catch (e) {}
+  });
+  const aides = {pdf: 'PDF avec le texte reconnu dedans : tu pourras chercher et copier les mots.', docx: 'Le texte de la feuille, modifiable dans Word (la mise en page n\'est pas gardée).',
+    txt: 'Seulement le texte, pour le copier-coller.', jpg: 'Une image par page, redressée et nette.'};
+  const majAide = () => { $('#dn-aide').textContent = aides[choix.format]; $('#dn-comp-bloc').style.display = ['pdf', 'jpg'].includes(choix.format) ? '' : 'none'; };
+  const groupe = (id, cle) => document.querySelectorAll(`#${id} [data-v]`).forEach(b => b.onclick = () => {
+    choix[cle] = b.dataset.v; document.querySelectorAll(`#${id} [data-v]`).forEach(x => x.classList.toggle('on', x === b)); majAide();
+  });
+  groupe('dn-format', 'format'); groupe('dn-comp', 'compression'); groupe('dn-dos', 'dossier'); majAide();
+  $('#dn-nb').onchange = e => { choix.noirBlanc = e.target.checked; };
+  $('#dn-x').onclick = rFermer;
+  $('#dn-ok').onclick = async () => {
+    const b = $('#dn-ok'); b.disabled = true; b.textContent = choix.format === 'pdf' ? 'Création du PDF et lecture du texte…' : 'Traitement…';
+    try {
+      await Stock.ecrire('docs_choix', choix);
+      const docs = await dCreer(pages, $('#dn-nom').value, choix, source);
+      rFermer();
+      const o = docs.reduce((s, d) => s + d.octets, 0);
+      toast(`${docs.length > 1 ? docs.length + ' fichiers' : D_FORMATS[choix.format].split(' ')[1]} enregistré${docs.length > 1 ? 's' : ''} · ${dTaille(o)} ✓`);
+      D_DOSSIER = choix.dossier; vueDocs();
+    } catch (e) { toast('Impossible : ' + (e.message || e), true); b.disabled = false; b.textContent = 'Enregistrer'; }
+  };
+}
+
+async function dCreer(pages, nom, choix, source) {
+  const [, qualite, maxPx] = D_COMPRESSION[choix.compression];
+  const base = {dossier: choix.dossier, date: Date.now(), source};
+  const nouveau = (chemin, ext, octets, extra = {}) => Object.assign({id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    nom: chemin.split('/').pop().replace(/\.[^.]+$/, ''), chemin, type: ext, octets, texte: '', pages: 0}, base, extra);
+  const D = Docs();
+  if (!D) throw new Error('module Documents absent (mets Jarvis à jour)');
+  const out = [];
+  if (choix.format === 'pdf') {
+    const chemin = await dCheminLibre(choix.dossier, nom, 'pdf');
+    const r = await D.creerPdf({images: pages, sortie: await dUri(chemin), qualite, maxPx, texte: true, noirBlanc: !!choix.noirBlanc});
+    let texte = '';
+    try { texte = (await D.texteDuPdf({chemin: r.chemin})).texte || ''; } catch (e) {}
+    out.push(nouveau(chemin, 'pdf', r.octets, {pages: r.pages, texte: texte.slice(0, 4000)}));
+  } else if (choix.format === 'docx' || choix.format === 'txt') {
+    const t = (await D.lireTexte({chemins: pages})).pages.map(x => x.trim()).filter(Boolean).join('\n\n');
+    const titre = dPropre(nom);
+    const blob = choix.format === 'docx' ? dDocx(titre, t) : new Blob([t || '(aucun texte trouvé)'], {type: 'text/plain'});
+    const chemin = await dCheminLibre(choix.dossier, nom, choix.format);
+    await Filesystem.writeFile({path: chemin, data: await blobVersBase64(blob), directory: 'DOCUMENTS', recursive: true});
+    out.push(nouveau(chemin, choix.format, blob.size, {texte: t.slice(0, 4000)}));
+    if (!t) toast('Aucun texte reconnu sur la photo', true);
+  } else {
+    for (const [i, p] of pages.entries()) {
+      const chemin = await dCheminLibre(choix.dossier, pages.length > 1 ? `${nom} - page ${i + 1}` : nom, 'pdf');
+      // une page -> PDF temporaire, puis miniature en JPG via le module (image redressée et compressée)
+      const tmp = await D.creerPdf({images: [p], sortie: await dUri(`jarvis-photos/tmp-${Date.now()}.pdf`, 'CACHE'), qualite, maxPx, texte: false, noirBlanc: !!choix.noirBlanc});
+      const mini = await D.miniature({chemin: tmp.chemin, taille: maxPx / 1.4});
+      const data = (mini.image || '').split(',')[1];
+      if (!data) continue;
+      const cheminJpg = chemin.replace(/\.pdf$/, '.jpg');
+      await Filesystem.writeFile({path: cheminJpg, data, directory: 'DOCUMENTS', recursive: true});
+      out.push(nouveau(cheminJpg, 'jpg', Math.round(data.length * 0.75)));
+    }
+  }
+  const index = await dIndex(); index.push(...out); await dSauverIndex(index);
+  return out;
+}
+
+async function dImporter(fichiers) {
+  if (!fichiers.length) return;
+  const dossier = D_DOSSIER !== 'tous' ? D_DOSSIER : 'Divers';
+  const index = await dIndex(); let n = 0;
+  for (const f of fichiers) {
+    const ext = dExt(f.name) || 'autre';
+    const chemin = await dCheminLibre(dossier, f.name.replace(/\.[^.]+$/, ''), ext);
+    await Filesystem.writeFile({path: chemin, data: await blobVersBase64(f), directory: 'DOCUMENTS', recursive: true});
+    const doc = {id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nom: chemin.split('/').pop().replace(/\.[^.]+$/, ''),
+      dossier, chemin, type: ext, octets: f.size, date: Date.now(), texte: '', pages: 0, source: 'import'};
+    if (ext === 'pdf' && Docs()) { try { const r = await Docs().texteDuPdf({chemin: await dUri(chemin)}); doc.texte = (r.texte || '').slice(0, 4000); doc.pages = r.pages; } catch (e) {} }
+    if (ext === 'txt') { try { doc.texte = (await f.text()).slice(0, 4000); } catch (e) {} }
+    index.push(doc); n++;
+  }
+  await dSauverIndex(index);
+  toast(`${n} fichier${n > 1 ? 's' : ''} importé${n > 1 ? 's' : ''} dans ${dossier} ✓`);
+  vueDocs();
+}
+
+// ---------- un document : ouvrir, convertir, compresser, renommer, déplacer, partager, supprimer
+async function dFeuilleDoc(id) {
+  const index = await dIndex(), doc = index.find(d => d.id === id);
+  if (!doc) return;
+  const image = ['jpg', 'jpeg', 'png', 'heic'].includes(doc.type), pdf = doc.type === 'pdf';
+  rFeuille(`<div class="r-ftete"><b>${D_ICONES[doc.type] || D_ICONES.autre} ${esc(doc.nom)}</b><button class="btn sec petit" id="dd-x">Fermer</button></div>
+    <p class="note" style="margin:0 0 10px">${esc(doc.type.toUpperCase())} · ${dTaille(doc.octets || 0)}${doc.pages ? ' · ' + doc.pages + ' page' + (doc.pages > 1 ? 's' : '') : ''} · 📁 ${esc(doc.dossier)}</p>
+    <button class="btn plein" id="dd-ouvrir">${pdf ? 'Ouvrir · surligner · signer' : 'Ouvrir'}</button>
+    <div class="d-liste-act">
+      ${pdf ? '<button data-a="compresser">🗜 Compresser</button><button data-a="docx">📝 En Word</button><button data-a="txt">🔤 En texte</button>' : ''}
+      ${image ? '<button data-a="img-pdf">📄 En PDF</button><button data-a="img-docx">📝 En Word</button><button data-a="img-txt">🔤 En texte</button>' : ''}
+      <button data-a="partager">📤 Partager / envoyer</button>
+      <button data-a="renommer">✏️ Renommer</button>
+      <button data-a="deplacer">📁 Changer de dossier</button>
+      <button data-a="supprimer" class="d-rouge">🗑 Supprimer</button>
+    </div>`);
+  $('#dd-x').onclick = rFermer;
+  $('#dd-ouvrir').onclick = async () => {
+    try {
+      const uri = await dUri(doc.chemin);
+      if (Docs()) {
+        const r = await Docs().ouvrir({chemin: uri});
+        if (r && r.modifie) {   // annotations enregistrées : nouvelle taille, nouvelle miniature
+          try { const st = await Filesystem.stat({path: doc.chemin, directory: 'DOCUMENTS'}); doc.octets = st.size; } catch (e) {}
+          const m = await dMinis(); delete m[doc.id]; await Stock.ecrire('docs_mini', m);
+          await dSauverIndex(index); toast('Modifications enregistrées ✓'); rFermer(); vueDocs();
+        }
+      } else if (Share) await Share.share({url: uri, title: doc.nom});
+    } catch (e) { toast('Ouverture impossible : ' + (e.message || e), true); }
+  };
+  document.querySelectorAll('.d-liste-act [data-a]').forEach(b => b.onclick = () => dAction(b.dataset.a, doc, index, b));
+}
+
+async function dAction(a, doc, index, bouton) {
+  const D = Docs();
+  const occupe = t => { bouton.disabled = true; bouton.textContent = t; };
+  try {
+    if (a === 'partager') { await Share.share({url: await dUri(doc.chemin), title: doc.nom}); return; }
+    if (a === 'renommer') {
+      const nom = dPropre(prompt('Nouveau nom :', doc.nom) || ''); if (!nom || nom === doc.nom) return;
+      const vers = await dCheminLibre(doc.dossier, nom, doc.type);
+      await Filesystem.rename({from: doc.chemin, to: vers, directory: 'DOCUMENTS', toDirectory: 'DOCUMENTS'});
+      doc.chemin = vers; doc.nom = vers.split('/').pop().replace(/\.[^.]+$/, '');
+      await dSauverIndex(index); rFermer(); vueDocs(); return;
+    }
+    if (a === 'deplacer') {
+      const dossiers = (await dDossiers()).filter(d => d !== doc.dossier);
+      rFeuille(`<div class="r-ftete"><b>Changer de dossier</b><button class="btn sec petit" onclick="rFermer()">Annuler</button></div>
+        <div class="d-liste-act">${dossiers.map(d => `<button data-dos="${esc(d)}">📁 ${esc(d)}</button>`).join('')}</div>`);
+      document.querySelectorAll('[data-dos]').forEach(b => b.onclick = async () => {
+        const vers = await dCheminLibre(b.dataset.dos, doc.nom, doc.type);
+        await Filesystem.rename({from: doc.chemin, to: vers, directory: 'DOCUMENTS', toDirectory: 'DOCUMENTS'});
+        doc.chemin = vers; doc.dossier = b.dataset.dos; await dSauverIndex(index); rFermer(); toast(`Rangé dans ${b.dataset.dos} ✓`); vueDocs();
+      });
+      return;
+    }
+    if (a === 'supprimer') {
+      if (!confirm(`Supprimer « ${doc.nom} » ? Il sera effacé de l'iPhone.`)) return;
+      try { await Filesystem.deleteFile({path: doc.chemin, directory: 'DOCUMENTS'}); } catch (e) {}
+      await dSauverIndex(index.filter(d => d.id !== doc.id)); rFermer(); toast('Supprimé'); vueDocs(); return;
+    }
+    if (!D) throw new Error('module Documents absent (mets Jarvis à jour)');
+    const uri = await dUri(doc.chemin);
+    if (a === 'compresser') {
+      occupe('Compression…');
+      const vers = await dCheminLibre(doc.dossier, doc.nom + ' (compressé)', 'pdf');
+      const [, q, px] = D_COMPRESSION.moyen;
+      const r = await D.compresserPdf({chemin: uri, sortie: await dUri(vers), qualite: q, maxPx: px});
+      if (r.apres >= r.avant) {
+        try { await Filesystem.deleteFile({path: vers, directory: 'DOCUMENTS'}); } catch (e) {}
+        toast('Ce PDF est déjà léger : la compression ne le réduit pas', true); rFermer(); return;
+      }
+      index.push(Object.assign({}, doc, {id: 'd' + Date.now().toString(36), chemin: vers, nom: vers.split('/').pop().replace(/\.pdf$/, ''), octets: r.apres, date: Date.now()}));
+      await dSauverIndex(index); rFermer();
+      toast(`${dTaille(r.avant)} → ${dTaille(r.apres)} (-${Math.min(99, Math.round(100 - r.apres * 100 / r.avant))} %) ✓`); vueDocs(); return;
+    }
+    if (a === 'docx' || a === 'txt') {
+      occupe('Lecture du texte…');
+      const t = ((await D.texteDuPdf({chemin: uri})).texte || '').trim();
+      if (!t) { toast('Ce PDF ne contient pas de texte lisible (une image scannée sans texte)', true); rFermer(); return; }
+      return dEnregistrerTexte(a, doc, t, index);
+    }
+    if (a === 'img-txt' || a === 'img-docx') {
+      occupe('Lecture du texte…');
+      const t = (await D.lireTexte({chemins: [uri]})).pages.join('\n\n').trim();
+      if (!t) { toast('Aucun texte reconnu sur cette image', true); rFermer(); return; }
+      return dEnregistrerTexte(a === 'img-txt' ? 'txt' : 'docx', doc, t, index);
+    }
+    if (a === 'img-pdf') {
+      occupe('Création du PDF…');
+      const vers = await dCheminLibre(doc.dossier, doc.nom, 'pdf');
+      const [, q, px] = D_COMPRESSION.moyen;
+      const r = await D.creerPdf({images: [uri], sortie: await dUri(vers), qualite: q, maxPx: px, texte: true});
+      index.push({id: 'd' + Date.now().toString(36), nom: vers.split('/').pop().replace(/\.pdf$/, ''), dossier: doc.dossier, chemin: vers, type: 'pdf', octets: r.octets, pages: r.pages,
+        date: Date.now(), texte: '', source: 'photo'});
+      await dSauverIndex(index); rFermer(); toast(`PDF créé · ${dTaille(r.octets)} ✓`); vueDocs(); return;
+    }
+  } catch (e) { toast('Impossible : ' + (e.message || e), true); rFermer(); }
+}
+async function dEnregistrerTexte(format, doc, t, index) {
+  const blob = format === 'docx' ? dDocx(doc.nom, t) : new Blob([t], {type: 'text/plain'});
+  const vers = await dCheminLibre(doc.dossier, doc.nom, format);
+  await Filesystem.writeFile({path: vers, data: await blobVersBase64(blob), directory: 'DOCUMENTS', recursive: true});
+  index.push({id: 'd' + Date.now().toString(36), nom: vers.split('/').pop().replace(/\.[^.]+$/, ''), dossier: doc.dossier, chemin: vers, type: format,
+    octets: blob.size, pages: 0, date: Date.now(), texte: t.slice(0, 4000), source: 'conversion'});
+  await dSauverIndex(index); rFermer(); toast(`${format === 'docx' ? 'Word' : 'Texte'} créé ✓`); vueDocs();
+}

@@ -128,6 +128,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20M7 11h2.5l1.5-3 2 5 1.5-2H17"/>')},
   {id: 'trajets', nom: 'Trajets', desc: "Maison ↔ ECAM en TCL et TER, en direct", coul: '#e2001a',
    ico: SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1.5-3M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/>')},
+  {id: 'docs', nom: 'Documents', desc: 'Scanner, PDF, Word, compresser, lire et signer', coul: '#a3e635',
+   ico: SVG('<path d="M6.5 3h7.5l4.5 4.5V19a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v4.5h4.5M8 12h8M8 15.5h5.5"/>')},
   {id: 'focus', nom: 'Focus', desc: 'Minuteur de révision et temps révisé', coul: '#ff9500',
    ico: SVG('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
@@ -157,7 +159,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -165,7 +167,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
@@ -184,6 +186,7 @@ const ICONES = {
   monpc: ['#34d399', '<rect class="s" x="3.8" y="4" width="16.4" height="11.6" rx="2"/><path class="p" d="M1.8 17.4h20.4l-.9 2.4a1 1 0 0 1-.9.7H3.6a1 1 0 0 1-.9-.7z"/><path class="st2" d="M6.4 10.4h2.6l1.5-3 2.6 6 1.5-3h3"/>'],
   fichiers: ['#f7b733', '<rect class="s" x="2.8" y="3.6" width="18.4" height="5" rx="1.4"/><path class="p" d="M4.3 9.8h15.4v9.2a2.2 2.2 0 0 1-2.2 2.2H6.5A2.2 2.2 0 0 1 4.3 19z"/><rect fill="var(--k)" x="9.3" y="12.2" width="5.4" height="2.2" rx="1.1"/>'],
   alternance: ['#a18cd1', '<path class="st" d="M9 6.3V4.9A1.9 1.9 0 0 1 10.9 3h2.2A1.9 1.9 0 0 1 15 4.9v1.4"/><rect class="p" x="2.4" y="6.3" width="19.2" height="14.2" rx="2.8"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2.6 12.6h18.8"/><rect class="s2" x="10.2" y="10.9" width="3.6" height="3.4" rx=".9"/>'],
+  docs: ['#a3e635', '<path class="p" d="M6.5 2.8h7.6l4.6 4.6v11.8a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2z"/><path class="s" d="M14.1 2.8v4.6h4.6z"/><path class="st" d="M8 12.2h8M8 15.6h5.6"/>'],
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
   trajets: ['#ff4b5c', '<rect class="p" x="4.8" y="2.3" width="14.4" height="15.4" rx="3.6"/><rect fill="var(--k)" x="7.3" y="4.9" width="9.4" height="5.3" rx="1.3"/><circle fill="var(--k)" cx="8.9" cy="14" r="1.2"/><circle fill="var(--k)" cx="15.1" cy="14" r="1.2"/><path class="st" d="M8.6 21.5l1.6-3.3M15.4 21.5l-1.6-3.3"/>'],
   actu: ['#38bdf8', '<path class="s" d="M16.6 8h3.4a1.1 1.1 0 0 1 1.1 1.1v9.9a2.2 2.2 0 0 1-4.5 0z"/><path class="p" d="M2.9 5A1.6 1.6 0 0 1 4.5 3.4h11A1.6 1.6 0 0 1 17.1 5v14.2a1.8 1.8 0 0 0 1.8 1.8H4.6a1.7 1.7 0 0 1-1.7-1.7z"/><rect fill="var(--k)" x="5.5" y="6.2" width="9" height="4.2" rx=".9"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5.9 13.8h8.2M5.9 17h5.6"/>'],

@@ -6,7 +6,7 @@
 
 const S_FICHIER = 'sauvegarde/jarvis.json';
 // caches qu'on peut retélécharger : pas besoin de les sauvegarder
-const sCache = k => /(_data|_data_t|_t)$/.test(k) || (/^meteo_/.test(k) && k !== 'meteo_lieu') || ['maj_cache', 'cine_maj', 'sauv_meta'].includes(k);
+const sCache = k => /(_data|_data_t|_t)$/.test(k) || (/^meteo_/.test(k) && k !== 'meteo_lieu') || ['maj_cache', 'cine_maj', 'sauv_meta', 'docs_mini'].includes(k);
 const sSecret = k => SECRETS.includes(k) || /cle|mdp|pass|token|jeton|secret|tunnel/i.test(k);
 
 async function sCles() {

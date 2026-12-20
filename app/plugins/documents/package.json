@@ -1,0 +1,10 @@
+{
+  "name": "jarvis-documents",
+  "version": "1.0.0",
+  "description": "Jarvis : scanner de documents, lecture du texte (OCR), création et compression de PDF, lecteur/annotation",
+  "private": true,
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=7.0.0" }
+}

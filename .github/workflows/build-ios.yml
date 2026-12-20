@@ -61,7 +61,7 @@ jobs:
           # Textes demandés par iOS (photos, appareil photo)
           plutil -replace NSPhotoLibraryAddUsageDescription -string "Jarvis enregistre dans Photos les images que tu reçois." "$PL"
           plutil -replace NSPhotoLibraryUsageDescription -string "Jarvis envoie au PC les photos que tu choisis." "$PL"
-          plutil -replace NSCameraUsageDescription -string "Jarvis peut prendre une photo pour l'envoyer au PC." "$PL"
+          plutil -replace NSCameraUsageDescription -string "Jarvis utilise l'appareil photo pour scanner tes documents et envoyer des photos au PC." "$PL"
           plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$PL"
           plutil -replace NSFaceIDUsageDescription -string "Jarvis utilise Face ID pour protéger tes données." "$PL"
           # Wi-Fi de la maison : autoriser http://192.168.x.x (adresses locales uniquement)
