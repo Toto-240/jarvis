@@ -1668,6 +1668,7 @@ async function vueReglages() {
     <h2>🔔 Notifications</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
       <span>Sorties des films de ma liste<br><small class="note">La veille à 19 h et le jour J à 9 h</small></span>
       <input type="checkbox" id="notifs_cine" ${r.notifs_cine ? 'checked' : ''} style="width:24px;height:24px"></label></div>
+    ${await htmlSauvegarde()}
     <h2>🔐 Sécurité</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
       <span>Face ID à chaque ouverture<br><small class="note">Redemandé à chaque fois que tu quittes Jarvis. Code de l'iPhone si Face ID échoue.</small></span>
       <input type="checkbox" id="faceid" ${Verrou.on ? 'checked' : ''} ${Securite ? '' : 'disabled'} style="width:24px;height:24px"></label>
@@ -1684,6 +1685,7 @@ async function vueReglages() {
   } catch (e) { $('#diag').textContent = 'Diagnostic impossible : ' + e.message; }
   const lire = () => { const o = Object.assign({}, r); Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
     if (el) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
+  brancherSauvegarde();
   $('#faceid').onchange = async e => {
     const voulu = e.target.checked;
     e.target.checked = !voulu;   // on ne change qu'après Face ID réussi
@@ -1725,6 +1727,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   rPlanifier(false);   // rappels Repas (décongélation selon le planning)
   nPlanifier(false);   // rappels des Notes
   tPlanifier(false);   // « Pars dans 5 min » (Trajets)
+  setTimeout(sauvegardeAuto, 8000);   // sauvegarde automatique (une fois par jour)
   rafraichirListeCine(false).then(n => { if (n) { toast(n > 1 ? n + ' dates de sortie ont changé' : 'Une date de sortie a changé');
     if (!location.hash) afficher(); } });
   // toucher une notification de sortie ouvre la fiche du film
