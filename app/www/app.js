@@ -130,6 +130,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1.5-3M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/>')},
   {id: 'docs', nom: 'Documents', desc: 'Scanner, PDF, Word, compresser, lire et signer', coul: '#a3e635',
    ico: SVG('<path d="M6.5 3h7.5l4.5 4.5V19a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v4.5h4.5M8 12h8M8 15.5h5.5"/>')},
+  {id: 'culture', nom: 'Culture G', desc: 'Un fait par jour et un petit quiz', coul: '#facc15',
+   ico: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>')},
   {id: 'focus', nom: 'Focus', desc: 'Minuteur de révision et temps révisé', coul: '#ff9500',
    ico: SVG('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>')},
   {id: 'fichiers', nom: 'Fichiers', desc: 'iPhone et PC', coul: '#32ade6',
@@ -159,7 +161,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -167,7 +169,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   window.scrollTo(0, 0);
@@ -188,6 +190,7 @@ const ICONES = {
   alternance: ['#a18cd1', '<path class="st" d="M9 6.3V4.9A1.9 1.9 0 0 1 10.9 3h2.2A1.9 1.9 0 0 1 15 4.9v1.4"/><rect class="p" x="2.4" y="6.3" width="19.2" height="14.2" rx="2.8"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2.6 12.6h18.8"/><rect class="s2" x="10.2" y="10.9" width="3.6" height="3.4" rx=".9"/>'],
   docs: ['#a3e635', '<path class="p" d="M6.5 2.8h7.6l4.6 4.6v11.8a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2z"/><path class="s" d="M14.1 2.8v4.6h4.6z"/><path class="st" d="M8 12.2h8M8 15.6h5.6"/>'],
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
+  culture: ['#facc15', '<path class="p" d="M12 2.4a7 7 0 0 0-4.2 12.6c.7.5 1.1 1.3 1.1 2.1v.4h6.2v-.4c0-.8.4-1.6 1.1-2.1A7 7 0 0 0 12 2.4z"/><rect class="s" x="8.9" y="18.6" width="6.2" height="1.8" rx=".9"/><rect class="s" x="9.9" y="21" width="4.2" height="1.6" rx=".8"/><path stroke="var(--k)" stroke-width="1.7" stroke-linecap="round" fill="none" d="M9.3 9.6a2.9 2.9 0 0 1 2.7-2.5"/>'],
   trajets: ['#ff4b5c', '<rect class="p" x="4.8" y="2.3" width="14.4" height="15.4" rx="3.6"/><rect fill="var(--k)" x="7.3" y="4.9" width="9.4" height="5.3" rx="1.3"/><circle fill="var(--k)" cx="8.9" cy="14" r="1.2"/><circle fill="var(--k)" cx="15.1" cy="14" r="1.2"/><path class="st" d="M8.6 21.5l1.6-3.3M15.4 21.5l-1.6-3.3"/>'],
   actu: ['#38bdf8', '<path class="s" d="M16.6 8h3.4a1.1 1.1 0 0 1 1.1 1.1v9.9a2.2 2.2 0 0 1-4.5 0z"/><path class="p" d="M2.9 5A1.6 1.6 0 0 1 4.5 3.4h11A1.6 1.6 0 0 1 17.1 5v14.2a1.8 1.8 0 0 0 1.8 1.8H4.6a1.7 1.7 0 0 1-1.7-1.7z"/><rect fill="var(--k)" x="5.5" y="6.2" width="9" height="4.2" rx=".9"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5.9 13.8h8.2M5.9 17h5.6"/>'],
   ecam: ['#6a8dff', '<path class="s" d="M5.8 11.8v4.6c1.8 1.6 3.8 2.4 6.2 2.4s4.4-.8 6.2-2.4v-4.6L12 14.9z"/><path class="p" d="M1.4 9.4 12 4.3l10.6 5.1L12 14.5z"/><path class="st" d="M21.2 10v5.2"/>'],
@@ -265,6 +268,7 @@ const WIDGETS = [
   {id: 'notes', nom: '📝 Notes', demi: true, html: '<div class="w-notes" id="w-notes"></div>'},
   {id: 'trajet', nom: '🚌 Trajets', demi: true, html: '<button class="w-trajet" id="w-trajet" hidden></button>'},
   {id: 'focus', nom: '⏱ Focus (révisions)', demi: true, html: '<button class="w-focus" id="w-focus"></button>'},
+  {id: 'culture', nom: '🧠 Culture G (fait du jour)', demi: true, html: '<button class="w-focus w-culture" id="w-culture"></button>'},
 ];
 async function widgetsAccueil() {
   const enr = await Stock.lire('accueil_widgets', []);
@@ -288,7 +292,7 @@ function feuilleWidgets(liste) {
     document.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { const i = +b.dataset.wd; [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]]; dessiner(); });
   };
   rFeuille(`<div class="r-ftete"><b>Widgets de l'accueil</b><button class="btn sec petit" id="fw-x">Fermer</button></div>
-    <p class="note" style="margin:0 0 6px">Coche ceux à afficher et range-les. Notes, Trajets et Focus se mettent deux par ligne.</p>
+    <p class="note" style="margin:0 0 6px">Coche ceux à afficher et range-les. Notes, Trajets, Focus et Culture G se mettent deux par ligne.</p>
     <div id="fw-liste"></div><button class="btn plein" id="fw-ok" style="margin-top:12px">Enregistrer</button>`);
   dessiner();
   $('#fw-x').onclick = rFermer;
@@ -318,6 +322,7 @@ async function vueAccueil() {
   widgetNotes();
   widgetTrajet();
   widgetFocus();
+  widgetCulture();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
   // transferts reçus
   nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});
@@ -1612,7 +1617,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 24)});   // iOS : 64 au total (24 ciné + 18 repas + 12 notes + 8 trajets + 2 focus)
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 23)});   // iOS : 64 au total (23 ciné + 18 repas + 12 notes + 8 trajets + 2 focus + 1 culture)
   } catch (e) { console.warn('notifs', e); }
 }
 
@@ -1746,5 +1751,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   // toucher une notification de sortie ouvre la fiche du film
   try { LocalNotifications && LocalNotifications.addListener('localNotificationActionPerformed', a => {
     const ex = (a.notification && a.notification.extra) || {};
-    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); else if (ex.trajet) aller('#trajets'); else if (ex.focus) aller('#focus'); }); } catch (e) {}
+    if (ex.film) aller('#film/' + ex.film); else if (ex.note) aller('#notes'); else if (ex.trajet) aller('#trajets'); else if (ex.focus) aller('#focus'); else if (ex.culture) aller('#culture'); }); } catch (e) {}
 })();
