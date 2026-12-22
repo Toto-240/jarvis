@@ -11,7 +11,12 @@ const RS_RISQUES = {23: 'Telnet : mot de passe envoyé en clair', 21: 'FTP : mot
 const RS_BONJOUR = ['_airplay._tcp', '_raop._tcp', '_googlecast._tcp', '_ipp._tcp', '_ipps._tcp', '_printer._tcp', '_pdl-datastream._tcp', '_smb._tcp',
   '_companion-link._tcp', '_device-info._tcp', '_http._tcp', '_ssh._tcp', '_rfb._tcp', '_hap._tcp', '_spotify-connect._tcp', '_workstation._tcp',
   '_sftp-ssh._tcp', '_amzn-wplay._tcp', '_homekit._tcp', '_sonos._tcp'];
-let RS_EN_COURS = false;
+let RS_EN_COURS = false, RS_DEBUT = 0;
+// un scan bloqué ne doit jamais empêcher d'en relancer un : au-delà d'une minute on considère qu'il est fini
+const rsOccupe = () => RS_EN_COURS && Date.now() - RS_DEBUT < 60000;
+const rsIci = () => (location.hash || '').startsWith('#reseau');
+// chaque étape a une durée maximum (sinon le bouton pourrait rester bloqué)
+const rsDelai = (pr, ms, defaut) => Promise.race([pr, new Promise((ok, ko) => setTimeout(() => defaut === undefined ? ko(new Error('Le scan a pris trop de temps. Relance-le.')) : ok(defaut), ms))]);
 
 const rsPlugin = () => window.__ReseauTest || plugin('Reseau');
 const ipNum = ip => ip.split('.').reduce((a, b) => a * 256 + +b, 0);
@@ -56,12 +61,13 @@ async function vueReseau() {
   const P = rsPlugin();
   zone.innerHTML = `
     <div class="rs-tete">
-      <div class="rs-radar${RS_EN_COURS ? ' tourne' : ''}"><i></i><span>📶</span></div>
+      <div class="rs-radar${rsOccupe() ? ' tourne' : ''}"><i></i><span>📶</span></div>
       <div><b>Appareils de ton Wi-Fi</b><small>${dernier ? `Dernier scan : ${new Date(dernier.quand).toLocaleString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})} · ${dernier.appareils.length} appareil${dernier.appareils.length > 1 ? 's' : ''}` : 'Aucun scan pour l\'instant'}</small></div>
     </div>
-    <button class="btn plein" id="rs-go" ${RS_EN_COURS || !P ? 'disabled' : ''}>${RS_EN_COURS ? 'Scan en cours…' : '🔍 Scanner le réseau'}</button>
+    <button class="btn plein" id="rs-go" ${rsOccupe() || !P ? 'disabled' : ''}>${rsOccupe() ? 'Scan en cours…' : dernier ? '🔄 Relancer le scan' : '🔍 Scanner le réseau'}</button>
     <div class="rs-prog" id="rs-prog" hidden><i></i></div><p class="note" id="rs-etat" style="margin:6px 2px 0;min-height:18px">${P ? '' : 'Le scan marche seulement dans l\'appli Jarvis sur l\'iPhone.'}</p>
     <div id="rs-res">${dernier ? rsHtmlResultats(dernier, surnoms) : ''}</div>
+    ${dernier || Object.keys(surnoms).length ? '<button class="btn sec plein" id="rs-reinit" style="margin-top:6px">🗑 Réinitialiser…</button>' : ''}
     <details class="carte rs-info"><summary>ℹ️ Ce que Jarvis peut voir (et pas)</summary>
       <p>✅ Les appareils qui répondent sur le Wi-Fi, leur <b>adresse IP</b>, leur <b>nom</b> quand ils l'annoncent, leurs <b>ports ouverts</b> et leur temps de réponse.</p>
       <p>❌ Les <b>adresses MAC</b> et le <b>trafic des autres</b> (qui envoie quoi, quelles applis) : iOS l'interdit à toutes les applis.</p>
@@ -69,6 +75,7 @@ async function vueReseau() {
       <p>⚖️ Scanne seulement <b>ton réseau</b> ou un réseau où tu as l'autorisation (TP à l'école…). Scanner le réseau de quelqu'un d'autre sans accord est interdit.</p>
     </details>`;
   if (P) $('#rs-go').onclick = rsScanner;
+  if ($('#rs-reinit')) $('#rs-reinit').onclick = rsFeuilleReinit;
   rsBrancher(dernier, surnoms);
 }
 
@@ -126,21 +133,21 @@ function rsFiche(d, ip, surnoms) {
 }
 
 async function rsScanner() {
-  const P = rsPlugin(); if (!P || RS_EN_COURS) return;
-  RS_EN_COURS = true; await vueReseau();
+  const P = rsPlugin(); if (!P || rsOccupe()) return;
+  RS_EN_COURS = true; RS_DEBUT = Date.now(); await vueReseau();
   const etat = t => { const e = $('#rs-etat'); if (e) e.textContent = t; };
   const prog = (f, t) => { const p = $('#rs-prog'); if (p) { p.hidden = false; p.firstElementChild.style.width = Math.round(100 * f / t) + '%'; } };
   let ecoute;
   try {
-    const inf = await P.infos();
+    const inf = await rsDelai(P.infos(), 5000);
     if (!inf.wifi) throw new Error("Connecte l'iPhone à un Wi-Fi pour scanner le réseau.");
     const {liste, reseau, passerelle, bits} = rsAdresses(inf.ip, inf.masque);
     etat(`Recherche sur ${liste.length} adresses…`); prog(0, 1);
     try { ecoute = await P.addListener('progres', d => { prog(d.fait, d.total); etat(`${d.fait} / ${d.total} adresses · ${d.trouves} appareil${d.trouves > 1 ? 's' : ''} trouvé${d.trouves > 1 ? 's' : ''}`); }); } catch (e) {}
     const [scan, bj, pub] = await Promise.all([
-      P.scanner({hotes: liste, ports: RS_PORTS, delai: 700}),
-      P.bonjour({types: RS_BONJOUR, duree: 5000}).catch(() => ({services: []})),
-      fetch('https://api.ipify.org?format=json').then(r => r.json()).then(j => j.ip).catch(() => ''),
+      rsDelai(P.scanner({hotes: liste, ports: RS_PORTS, delai: 700}), 45000),
+      rsDelai(P.bonjour({types: RS_BONJOUR, duree: 5000}).catch(() => ({services: []})), 9000, {services: []}),
+      rsDelai(fetch('https://api.ipify.org?format=json').then(r => r.json()).then(j => j.ip).catch(() => ''), 4000, ''),
     ]);
     const appareils = new Map();
     for (const a of scan.appareils || []) appareils.set(a.ip, {ip: a.ip, ports: a.ports || [], ms: a.ms});
@@ -152,7 +159,7 @@ async function rsScanner() {
       appareils.set(ip, a);
     }
     etat('Recherche des noms…');
-    const nm = await P.noms({ips: [...appareils.keys()]}).catch(() => ({noms: {}}));
+    const nm = await rsDelai(P.noms({ips: [...appareils.keys()]}).catch(() => ({noms: {}})), 7000, {noms: {}});
     for (const [ip, n] of Object.entries(nm.noms || {})) if (appareils.has(ip)) appareils.get(ip).dns = n;
     if (appareils.has(passerelle)) appareils.get(passerelle).box = true;
     appareils.set(inf.ip, {ip: inf.ip, ports: [], ms: null, soi: true});
@@ -174,11 +181,31 @@ async function rsScanner() {
     const tri = [...appareils.values()].sort((x, y) => (n(y.soi) - n(x.soi)) || (n(y.box) - n(x.box)) || (n(y.nouveau) - n(x.nouveau)) || ipNum(x.ip) - ipNum(y.ip));
     const res = {quand: maintenant, ip: inf.ip, reseau, bits, cle, publique: pub, appareils: tri};
     await Stock.ecrire('reseau_dernier', res);
-    RS_EN_COURS = false; await vueReseau();
+    RS_EN_COURS = false; if (!rsIci()) { toast('Scan du réseau terminé ✓'); return; } await vueReseau();
     const autres = tri.length - 1, nouv = tri.filter(a => a.nouveau).length;
     if (!autres) etat("Aucun autre appareil trouvé. Si iOS a demandé l'accès au réseau local, accepte (Réglages › Jarvis › Réseau local) puis relance.");
     else { etat(''); toast(`${autres} appareil${autres > 1 ? 's' : ''} trouvé${autres > 1 ? 's' : ''}${nouv ? ` · ${nouv} nouveau${nouv > 1 ? 'x' : ''} !` : ''}`); }
   } catch (e) {
-    RS_EN_COURS = false; await vueReseau(); etat('⚠️ ' + (e.message || 'Scan impossible'));
+    RS_EN_COURS = false; if (!rsIci()) return; await vueReseau(); etat('⚠️ ' + (e.message || 'Scan impossible'));
   } finally { try { ecoute?.remove(); } catch (e) {} }
+}
+
+// remettre à zéro : le dernier scan, les appareils connus (étiquettes « Nouveau »), ou tout (surnoms compris)
+function rsFeuilleReinit() {
+  rFeuille(`<div class="r-ftete"><b>🗑 Réinitialiser</b><button class="btn sec petit" id="rs-rx">Fermer</button></div>
+    <button class="btn sec plein" id="rs-r1">Effacer le dernier scan</button>
+    <p class="note" style="margin:4px 2px 12px">La liste disparaît jusqu'au prochain scan.</p>
+    <button class="btn sec plein" id="rs-r2">Oublier les appareils connus</button>
+    <p class="note" style="margin:4px 2px 12px">Au prochain scan, tout repart de zéro : aucun appareil ne sera marqué « Nouveau » la première fois.</p>
+    <button class="btn plein rs-danger" id="rs-r3">Tout réinitialiser</button>
+    <p class="note" style="margin:4px 2px 0">Efface aussi les surnoms que tu as donnés.</p>`);
+  $('#rs-rx').onclick = rFermer;
+  const fin = async msg => { RS_EN_COURS = false; rFermer(); toast(msg); await vueReseau(); };
+  $('#rs-r1').onclick = async () => { await Stock.ecrire('reseau_dernier', null); fin('Dernier scan effacé'); };
+  $('#rs-r2').onclick = async () => { await Stock.ecrire('reseau_hist', {}); await Stock.ecrire('reseau_dernier', null); fin('Appareils connus oubliés'); };
+  $('#rs-r3').onclick = async () => {
+    if (!confirm('Tout effacer, surnoms compris ?')) return;
+    await Stock.ecrire('reseau_hist', {}); await Stock.ecrire('reseau_dernier', null); await Stock.ecrire('reseau_surnoms', {});
+    fin('Réseau réinitialisé');
+  };
 }
