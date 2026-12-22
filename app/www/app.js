@@ -155,6 +155,7 @@ window.addEventListener('hashchange', afficher);
 $('#retour').onclick = () => history.length > 1 ? history.back() : aller('');
 $('#btn-reglages').onclick = () => aller('#reglages');
 $('#btn-apps').onclick = () => aller('#apps');
+$('#btn-focus').onclick = () => aller('#focus');
 
 async function afficher() {
   clearInterval(minuteur); minuteur = null;
@@ -172,6 +173,8 @@ async function afficher() {
     apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
+  $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
+  pastilleFocus();
   window.scrollTo(0, 0);
   try { await (vues[route] || vueAccueil)(arg); }
   catch (e) { $('#vue').innerHTML = `<div class="carte vide">Oups : ${esc(e.message)}</div>`; }
@@ -267,8 +270,6 @@ const WIDGETS = [
   {id: 'meteo', nom: '🌤 Météo', html: '<button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>'},
   {id: 'notes', nom: '📝 Notes', demi: true, html: '<div class="w-notes" id="w-notes"></div>'},
   {id: 'trajet', nom: '🚌 Trajets', demi: true, html: '<button class="w-trajet" id="w-trajet" hidden></button>'},
-  {id: 'focus', nom: '⏱ Focus (révisions)', demi: true, html: '<button class="w-focus" id="w-focus"></button>'},
-  {id: 'culture', nom: '🧠 Culture G (fait du jour)', demi: true, html: '<button class="w-focus w-culture" id="w-culture"></button>'},
 ];
 async function widgetsAccueil() {
   const enr = await Stock.lire('accueil_widgets', []);
@@ -292,7 +293,7 @@ function feuilleWidgets(liste) {
     document.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { const i = +b.dataset.wd; [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]]; dessiner(); });
   };
   rFeuille(`<div class="r-ftete"><b>Widgets de l'accueil</b><button class="btn sec petit" id="fw-x">Fermer</button></div>
-    <p class="note" style="margin:0 0 6px">Coche ceux à afficher et range-les. Notes, Trajets, Focus et Culture G se mettent deux par ligne.</p>
+    <p class="note" style="margin:0 0 6px">Coche ceux à afficher et range-les. Notes et Trajets se mettent deux par ligne.</p>
     <div id="fw-liste"></div><button class="btn plein" id="fw-ok" style="margin-top:12px">Enregistrer</button>`);
   dessiner();
   $('#fw-x').onclick = rFermer;
@@ -322,7 +323,6 @@ async function vueAccueil() {
   widgetNotes();
   widgetTrajet();
   widgetFocus();
-  widgetCulture();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
   // transferts reçus
   nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});

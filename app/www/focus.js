@@ -188,3 +188,9 @@ async function widgetFocus() {
     }, 1000);
   }
 }
+
+// petit point orange sur l'icône Focus de la barre du haut quand une séance tourne (ou est en pause)
+async function pastilleFocus() {
+  const p = $('#focus-actif'); if (!p) return;
+  try { const {e} = await fAvancer(); p.hidden = !(e.marche || e.reste); } catch (_) { p.hidden = true; }
+}

@@ -33,9 +33,10 @@ a{color:var(--accent);text-decoration:none}
   transform:rotate(45deg);margin:0 4px 0 6px;border-radius:1px}
 #retour{grid-column:1}#titre{grid-column:2}#btn-reglages{font-size:22px}
 #barre-d{grid-column:3;justify-self:end;display:flex;align-items:center;gap:2px}
-#btn-apps{position:relative;padding:8px 6px}
+#btn-apps,#btn-focus{position:relative;padding:8px 6px}
+#focus-actif{position:absolute;top:5px;right:2px;width:10px;height:10px;border-radius:50%;background:#ff9f0a;border:2px solid var(--fond)}
 #badge-apps-barre{position:absolute;top:5px;right:2px;width:10px;height:10px;border-radius:50%;background:#ff3b30;border:2px solid var(--fond)}
-body.accueil #barre #btn-apps{color:#fff}
+body.accueil #barre #btn-apps,body.accueil #barre #btn-focus{color:#fff}
 main{padding:4px 16px calc(var(--sb) + 40px);max-width:720px;margin:auto}
 
 /* gros titre de l'accueil */
