@@ -130,6 +130,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1.5-3M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/>')},
   {id: 'docs', nom: 'Documents', desc: 'Scanner, PDF, Word, compresser, lire et signer', coul: '#a3e635',
    ico: SVG('<path d="M6.5 3h7.5l4.5 4.5V19a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v4.5h4.5M8 12h8M8 15.5h5.5"/>')},
+  {id: 'cultes', nom: 'Films cultes', desc: 'Les films les mieux notés à cocher', coul: '#f43f5e',
+   ico: SVG('<path d="M12 3l2.7 5.5 6 .9-4.35 4.25 1 6L12 16.8 6.65 19.65l1-6L3.3 9.4l6-.9z"/>')},
   {id: 'culture', nom: 'Culture G', desc: 'Un fait par jour et un petit quiz', coul: '#facc15',
    ico: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>')},
   {id: 'focus', nom: 'Focus', desc: 'Minuteur de révision et temps révisé', coul: '#ff9500',
@@ -162,7 +164,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -171,7 +173,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
@@ -194,6 +196,7 @@ const ICONES = {
   alternance: ['#a18cd1', '<path class="st" d="M9 6.3V4.9A1.9 1.9 0 0 1 10.9 3h2.2A1.9 1.9 0 0 1 15 4.9v1.4"/><rect class="p" x="2.4" y="6.3" width="19.2" height="14.2" rx="2.8"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2.6 12.6h18.8"/><rect class="s2" x="10.2" y="10.9" width="3.6" height="3.4" rx=".9"/>'],
   docs: ['#a3e635', '<path class="p" d="M6.5 2.8h7.6l4.6 4.6v11.8a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2z"/><path class="s" d="M14.1 2.8v4.6h4.6z"/><path class="st" d="M8 12.2h8M8 15.6h5.6"/>'],
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
+  cultes: ['#f43f5e', '<rect class="s" x="2.6" y="4" width="18.8" height="16" rx="3.2"/><path class="p" d="M12 7.4l1.5 3.05 3.35.5-2.42 2.36.57 3.33L12 15.07l-3 1.57.57-3.33-2.42-2.36 3.35-.5z"/>'],
   culture: ['#facc15', '<path class="p" d="M12 2.4a7 7 0 0 0-4.2 12.6c.7.5 1.1 1.3 1.1 2.1v.4h6.2v-.4c0-.8.4-1.6 1.1-2.1A7 7 0 0 0 12 2.4z"/><rect class="s" x="8.9" y="18.6" width="6.2" height="1.8" rx=".9"/><rect class="s" x="9.9" y="21" width="4.2" height="1.6" rx=".8"/><path stroke="var(--k)" stroke-width="1.7" stroke-linecap="round" fill="none" d="M9.3 9.6a2.9 2.9 0 0 1 2.7-2.5"/>'],
   trajets: ['#ff4b5c', '<rect class="p" x="4.8" y="2.3" width="14.4" height="15.4" rx="3.6"/><rect fill="var(--k)" x="7.3" y="4.9" width="9.4" height="5.3" rx="1.3"/><circle fill="var(--k)" cx="8.9" cy="14" r="1.2"/><circle fill="var(--k)" cx="15.1" cy="14" r="1.2"/><path class="st" d="M8.6 21.5l1.6-3.3M15.4 21.5l-1.6-3.3"/>'],
   actu: ['#38bdf8', '<path class="s" d="M16.6 8h3.4a1.1 1.1 0 0 1 1.1 1.1v9.9a2.2 2.2 0 0 1-4.5 0z"/><path class="p" d="M2.9 5A1.6 1.6 0 0 1 4.5 3.4h11A1.6 1.6 0 0 1 17.1 5v14.2a1.8 1.8 0 0 0 1.8 1.8H4.6a1.7 1.7 0 0 1-1.7-1.7z"/><rect fill="var(--k)" x="5.5" y="6.2" width="9" height="4.2" rx=".9"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5.9 13.8h8.2M5.9 17h5.6"/>'],
@@ -209,7 +212,7 @@ function iconeApp(id) {
 }
 
 // ---------- deux modes : École et Perso (chaque appli est dans l'un, l'autre ou les deux ; réglable)
-const MODES_DEFAUT = {repas: 'perso', cinema: 'perso'};
+const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso'};
 const modeActuel = async () => (await Stock.lire('jarvis_mode', 'ecole')) === 'perso' ? 'perso' : 'ecole';
 async function modesApps() { return Object.assign({}, MODES_DEFAUT, await Stock.lire('apps_modes', {})); }
 const dansMode = (modes, id, mode) => { const m = modes[id] || 'ecole'; return m === 'deux' || m === mode; };
@@ -667,6 +670,7 @@ async function vueFilm(id) {
     <div class="ligne">
       ${ba ? `<button class="btn sec" style="flex:1" id="b-ba">▶ Bande-annonce</button>` : ''}
       <button class="btn sec" style="flex:1" id="b-seances">🎟 Séances</button>
+      <button class="btn sec" style="flex:1" id="b-allo">AlloCiné ↗</button>
     </div>
     <p class="source">Données : TMDB</p>`;
   $('#b-liste').onclick = async () => {
@@ -688,6 +692,7 @@ async function vueFilm(id) {
     document.querySelectorAll('.etoiles button').forEach(e => e.className = +e.dataset.n <= x.note ? 'on' : '');
   });
   if (ba) $('#b-ba').onclick = () => ouvrirLien('https://www.youtube.com/watch?v=' + ba.key);
+  $('#b-allo').onclick = () => ouvrirLien('https://www.allocine.fr/rechercher/?q=' + encodeURIComponent(f.title));
   $('#b-seances').onclick = async () => {
     try { const d = await chargerCine(false); const k = Object.keys(d.films || {}).find(x => d.films[x].tmdb === f.id);
       if (k) return aller('#seance/' + k); toast('Pas de séance à Lyon ou Brignais pour ce film'); }
