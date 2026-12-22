@@ -7,5 +7,10 @@
     "contentInset": "never",
     "backgroundColor": "#040914",
     "limitsNavigationsToAppBoundDomains": false
+  },
+  "server": {
+    "allowNavigation": [
+      "toto-240.github.io"
+    ]
   }
 }

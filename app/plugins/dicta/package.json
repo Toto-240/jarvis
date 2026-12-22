@@ -1,0 +1,10 @@
+{
+  "name": "jarvis-dicta",
+  "version": "1.0.0",
+  "description": "Jarvis : enregistreur, impression et PDF de Mon ECAM (repris de l appli Mon ECAM)",
+  "private": true,
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=7.0.0" }
+}

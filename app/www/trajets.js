@@ -393,7 +393,7 @@ async function tPlanifier(demander) {
         body: `${best.bus[2]} à ${tHM(best.bus[0])} → école à ${tHM(best.arrive)}, cours à ${tHM(tMin(cours[0]))}.`,
         schedule: {at: quand, allowWhileIdle: true}, extra: {trajet: 1}});
     }
-    const garde = notifs.slice(0, 8);   // iOS : 64 au total (26 ciné + 18 repas + 12 notes + 8 trajets)
+    const garde = notifs.slice(0, 6);   // iOS : 64 au total (voir app.js)
     if (garde.length) await LocalNotifications.schedule({notifications: garde});
     return garde.length;
   } catch (e) { console.warn('rappels trajets', e); return null; }

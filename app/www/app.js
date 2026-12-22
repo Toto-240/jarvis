@@ -1663,7 +1663,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 23)});   // iOS : 64 au total (23 ciné + 18 repas + 12 notes + 8 trajets + 2 focus + 1 culture)
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 12)});   // iOS : 64 au total (12 ciné + 12 repas + 10 notes + 6 trajets + 2 focus + 1 culture + 20 Mon ECAM)
   } catch (e) { console.warn('notifs', e); }
 }
 
@@ -1674,7 +1674,15 @@ async function ouvrirLien(url, dehors) {
   try { if (AppLauncher) { await AppLauncher.openUrl({url}); return; } } catch (e) {}
   window.open(url, '_blank');
 }
+// Mon ECAM s'ouvre DANS Jarvis (même fenêtre) : enregistreur, impression et rappels viennent des modules de Jarvis.
+// Le bouton « ‹ Jarvis » de Mon ECAM ramène ici.
+const ECAM_URL = 'https://toto-240.github.io/mon-ecam/';
 async function ouvrirEcam() {
+  if (natif) {
+    try { sessionStorage.setItem('jarvis_vers_ecam', String(Date.now())); } catch (e) {}
+    location.href = ECAM_URL + '?jarvis=1';
+    return;
+  }
   const r = await reglages();
   const lien = r.ecam_app || 'monecam://';
   if (AppLauncher) {
@@ -1779,7 +1787,10 @@ async function vueReglages() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash) afficher(); });
 (async () => {
   Verrou.on = !!Securite && await Stock.lire('faceid', false);
-  if (Verrou.on) { Verrou.montrer(); Verrou.ouvrir(); }
+  // retour depuis Mon ECAM (déjà déverrouillé en partant, et Mon ECAM a son propre mot de passe) : pas de Face ID en plus
+  let retourEcam = false;
+  try { const t = +sessionStorage.getItem('jarvis_vers_ecam') || 0; sessionStorage.removeItem('jarvis_vers_ecam'); retourEcam = t && Date.now() - t < 6 * 3600e3; } catch (e) {}
+  if (Verrou.on && !retourEcam) { Verrou.montrer(); Verrou.ouvrir(); }
   try {   // on cache tout dès que Jarvis passe en arrière-plan (aussi dans le sélecteur d'applis), Face ID au retour
     AppInfo && AppInfo.addListener('pause', () => { if (Verrou.on) Verrou.montrer(); });
     AppInfo && AppInfo.addListener('resume', () => { if (Verrou.on) { Verrou.montrer(); Verrou.ouvrir(); } });

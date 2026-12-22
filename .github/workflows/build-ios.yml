@@ -61,7 +61,10 @@ jobs:
           # Textes demandés par iOS (photos, appareil photo)
           plutil -replace NSPhotoLibraryAddUsageDescription -string "Jarvis enregistre dans Photos les images que tu reçois." "$PL"
           plutil -replace NSPhotoLibraryUsageDescription -string "Jarvis envoie au PC les photos que tu choisis." "$PL"
-          plutil -replace NSCameraUsageDescription -string "Jarvis utilise l'appareil photo pour scanner tes documents et envoyer des photos au PC." "$PL"
+          plutil -replace NSCameraUsageDescription -string "Jarvis utilise l'appareil photo pour scanner tes documents, prendre le tableau en photo (Mon ECAM) et envoyer des photos au PC." "$PL"
+          # Mon ECAM dans Jarvis : enregistrement des cours au micro, qui continue écran éteint
+          plutil -replace NSMicrophoneUsageDescription -string "Jarvis enregistre tes cours (Mon ECAM) pour en faire des fiches." "$PL"
+          plutil -replace UIBackgroundModes -json '["audio"]' "$PL"
           plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$PL"
           # Réseau : scan des appareils du Wi-Fi local (et Transfert vers le PC)
           plutil -replace NSLocalNetworkUsageDescription -string "Jarvis cherche les appareils de ton Wi-Fi (appli Réseau) et parle à ton PC (Transfert)." "$PL"
