@@ -167,6 +167,7 @@ async function afficher() {
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
   document.body.classList.toggle('accueil', accueil);
+  if (!accueil) document.body.classList.remove('mode-perso');
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
@@ -207,6 +208,27 @@ function iconeApp(id) {
   return `<span class="app-ico neon" style="--c1:${c}"><svg viewBox="0 0 24 24" aria-hidden="true">${dessin}</svg></span>`;
 }
 
+// ---------- deux modes : École et Perso (chaque appli est dans l'un, l'autre ou les deux ; réglable)
+const MODES_DEFAUT = {repas: 'perso', cinema: 'perso'};
+const modeActuel = async () => (await Stock.lire('jarvis_mode', 'ecole')) === 'perso' ? 'perso' : 'ecole';
+async function modesApps() { return Object.assign({}, MODES_DEFAUT, await Stock.lire('apps_modes', {})); }
+const dansMode = (modes, id, mode) => { const m = modes[id] || 'ecole'; return m === 'deux' || m === mode; };
+function feuilleModes(modes) {
+  const apps = MINI_APPS.filter(a => a.id !== 'apps');
+  const dessiner = () => {
+    $('#fm-liste').innerHTML = apps.map(a => { const m = modes[a.id] || 'ecole';
+      return `<div class="fm-l"><span class="fm-n">${esc(a.nom)}</span><span class="fm-seg">${[['ecole', '🎓'], ['deux', 'Les 2'], ['perso', '🏠']].map(([k, t]) =>
+        `<button data-fm="${a.id}" data-m="${k}" class="${m === k ? 'on' : ''}" aria-label="${a.nom} : ${k === 'deux' ? 'les deux modes' : k === 'ecole' ? 'mode École' : 'mode Perso'}">${t}</button>`).join('')}</span></div>`; }).join('');
+    document.querySelectorAll('[data-fm]').forEach(b => b.onclick = () => { modes[b.dataset.fm] = b.dataset.m; dessiner(); });
+  };
+  rFeuille(`<div class="r-ftete"><b>Applis de chaque mode</b><button class="btn sec petit" id="fm-x">Fermer</button></div>
+    <p class="note" style="margin:0 0 8px">🎓 = mode École · 🏠 = mode Perso · « Les 2 » = dans les deux.</p>
+    <div id="fm-liste"></div><button class="btn plein" id="fm-ok" style="margin-top:12px">Enregistrer</button>`);
+  dessiner();
+  $('#fm-x').onclick = rFermer;
+  $('#fm-ok').onclick = async () => { await Stock.ecrire('apps_modes', modes); rFermer(); toast('Modes enregistrés ✓'); vueAccueil(); };
+}
+
 async function ordreApps() {
   const enr = await Stock.lire('accueil_ordre', []);
   const rang = id => { const k = enr.indexOf(id); return k < 0 ? 1000 + MINI_APPS.findIndex(a => a.id === id) : k; };
@@ -224,7 +246,9 @@ function brancherRangement() {
   };
   const sortir = async () => {
     document.body.classList.remove('rangement'); bouton.textContent = 'Ranger les icônes';
-    await Stock.ecrire('accueil_ordre', [...grille.querySelectorAll('.app')].map(a => a.dataset.id));
+    const vus = [...grille.querySelectorAll('.app')].map(a => a.dataset.id);
+    const autres = (await ordreApps()).map(a => a.id).filter(id => !vus.includes(id));
+    await Stock.ecrire('accueil_ordre', [...vus, ...autres]);
     toast('Ordre enregistré ✓');
   };
   bouton.onclick = () => document.body.classList.contains('rangement') ? sortir() : entrer();
@@ -271,8 +295,9 @@ const WIDGETS = [
   {id: 'notes', nom: '📝 Notes', demi: true, html: '<div class="w-notes" id="w-notes"></div>'},
   {id: 'trajet', nom: '🚌 Trajets', demi: true, html: '<button class="w-trajet" id="w-trajet" hidden></button>'},
 ];
-async function widgetsAccueil() {
-  const enr = await Stock.lire('accueil_widgets', []);
+const cleWidgets = mode => mode === 'perso' ? 'accueil_widgets_perso' : 'accueil_widgets';
+async function widgetsAccueil(mode = 'ecole') {
+  const enr = await Stock.lire(cleWidgets(mode), mode === 'perso' ? [{id: 'meteo', on: true}, {id: 'notes', on: false}, {id: 'trajet', on: false}] : []);
   const liste = enr.filter(w => WIDGETS.some(x => x.id === w.id));
   WIDGETS.forEach(w => { if (!liste.some(x => x.id === w.id)) liste.push({id: w.id, on: true}); });
   return liste;
@@ -284,7 +309,7 @@ function htmlWidgets(liste) {
   vider();
   return html;
 }
-function feuilleWidgets(liste) {
+function feuilleWidgets(liste, mode = 'ecole') {
   const dessiner = () => {
     $('#fw-liste').innerHTML = liste.map((w, i) => `<div class="fw-l"><label class="ligne"><input type="checkbox" data-wo="${i}" ${w.on ? 'checked' : ''}> ${esc(WIDGETS.find(x => x.id === w.id).nom)}</label>
       <span><button class="btn sec petit" data-wu="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button> <button class="btn sec petit" data-wd="${i}" ${i === liste.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button></span></div>`).join('');
@@ -292,33 +317,46 @@ function feuilleWidgets(liste) {
     document.querySelectorAll('[data-wu]').forEach(b => b.onclick = () => { const i = +b.dataset.wu; [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]]; dessiner(); });
     document.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { const i = +b.dataset.wd; [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]]; dessiner(); });
   };
-  rFeuille(`<div class="r-ftete"><b>Widgets de l'accueil</b><button class="btn sec petit" id="fw-x">Fermer</button></div>
+  rFeuille(`<div class="r-ftete"><b>Widgets · mode ${mode === 'perso' ? 'Perso 🏠' : 'École 🎓'}</b><button class="btn sec petit" id="fw-x">Fermer</button></div>
     <p class="note" style="margin:0 0 6px">Coche ceux à afficher et range-les. Notes et Trajets se mettent deux par ligne.</p>
     <div id="fw-liste"></div><button class="btn plein" id="fw-ok" style="margin-top:12px">Enregistrer</button>`);
   dessiner();
   $('#fw-x').onclick = rFermer;
-  $('#fw-ok').onclick = async () => { await Stock.ecrire('accueil_widgets', liste); rFermer(); toast('Widgets enregistrés ✓'); vueAccueil(); };
+  $('#fw-ok').onclick = async () => { await Stock.ecrire(cleWidgets(mode), liste); rFermer(); toast('Widgets enregistrés ✓'); vueAccueil(); };
 }
 
 async function vueAccueil() {
-  const ordre = await ordreApps();
-  const widgets = await widgetsAccueil();
+  const mode = await modeActuel(), modes = await modesApps();
+  const ordre = (await ordreApps()).filter(a => dansMode(modes, a.id, mode));
+  const widgets = await widgetsAccueil(mode);
+  document.body.classList.toggle('mode-perso', mode === 'perso');
   const jour = new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
   $('#vue').innerHTML = `
     <div class="salut"><span>${jour}</span></div>
+    <div class="mode-sw" role="tablist" aria-label="Mode">
+      <button role="tab" data-mode="ecole" aria-selected="${mode === 'ecole'}">🎓 École</button>
+      <button role="tab" data-mode="perso" aria-selected="${mode === 'perso'}">🏠 Perso</button><i class="mode-curseur"></i></div>
     ${htmlWidgets(widgets)}
     <div id="rappels"></div>
+    ${ordre.length ? '' : `<div class="carte vide" style="margin-top:6px">Aucune appli dans ce mode.<br>Touche « Modes » en bas pour en ajouter.</div>`}
     <div class="grille-apps" id="grille">${ordre.map(a => `
       <button class="app" data-id="${a.id}" aria-label="${esc(a.nom)}">${iconeApp(a.id)}
         <span class="badge app-badge" id="badge-${a.id}" hidden></span><span class="app-nom">${esc(NOMS_COURTS[a.id] || a.nom)}</span></button>`).join('')}</div>
-    <div class="accueil-bas"><button class="lien-clair" id="ranger">Ranger les icônes</button><button class="lien-clair" id="btn-widgets">Widgets</button></div>
+    <div class="accueil-bas"><button class="lien-clair" id="ranger">Ranger les icônes</button><button class="lien-clair" id="btn-widgets">Widgets</button><button class="lien-clair" id="btn-modes">Modes</button></div>
     <p class="source accueil-v">Jarvis ${esc(VERSION)}</p>`;
   document.querySelectorAll('.app[data-id]').forEach(t => t.onclick = () => {
     if (document.body.classList.contains('rangement')) return;
     const id = t.dataset.id; id === 'ecam' ? ouvrirEcam() : aller('#' + id);
   });
   brancherRangement();
-  $('#btn-widgets').onclick = () => feuilleWidgets(widgets.map(w => ({...w})));
+  $('#btn-widgets').onclick = () => feuilleWidgets(widgets.map(w => ({...w})), mode);
+  $('#btn-modes').onclick = () => feuilleModes({...modes});
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = async () => {
+    if (b.dataset.mode === mode) return;
+    await Stock.ecrire('jarvis_mode', b.dataset.mode);
+    try { navigator.vibrate?.(10); } catch (e) {}
+    vueAccueil();
+  });
   if ($('#w-meteo')) { $('#w-meteo').onclick = () => aller('#meteo'); widgetMeteo(); }
   widgetNotes();
   widgetTrajet();
