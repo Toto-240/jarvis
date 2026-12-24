@@ -284,6 +284,7 @@ async function dFeuilleDoc(id) {
     <p class="note" style="margin:0 0 10px">${esc(doc.type.toUpperCase())} · ${dTaille(doc.octets || 0)}${doc.pages ? ' · ' + doc.pages + ' page' + (doc.pages > 1 ? 's' : '') : ''} · 📁 ${esc(doc.dossier)}</p>
     <button class="btn plein" id="dd-ouvrir">${pdf ? '📖 Lire · surligner · annoter · signer' : 'Ouvrir'}</button>
     <div class="d-liste-act">
+      ${pdf || image ? '<button data-a="vrai" class="d-vrai">📄 PDF en vrai <small>page redressée, fond blanc, comme un scanner</small></button>' : ''}
       ${pdf ? '<button data-a="compresser">🗜 Compresser</button><button data-a="docx">📝 En Word</button><button data-a="txt">🔤 En texte</button>' : ''}
       ${image ? '<button data-a="img-pdf">📄 En PDF</button><button data-a="img-docx">📝 En Word</button><button data-a="img-txt">🔤 En texte</button>' : ''}
       <button data-a="partager">📤 Partager / envoyer</button>
@@ -363,6 +364,25 @@ async function dAction(a, doc, index, bouton) {
       const t = (await D.lireTexte({chemins: [uri]})).pages.join('\n\n').trim();
       if (!t) { toast('Aucun texte reconnu sur cette image', true); rFermer(); return; }
       return dEnregistrerTexte(a === 'img-txt' ? 'txt' : 'docx', doc, t, index);
+    }
+    if (a === 'vrai') {
+      occupe('📄 Redressement et nettoyage…');
+      let vers = await dCheminLibre(doc.dossier, doc.nom + ' (vrai PDF)', 'pdf');
+      const r = await D.vraiPdf({source: uri, sortie: await dUri(vers), titre: doc.nom, qualite: 0.72});
+      // nommé d'après le titre trouvé sur la page (ex. le titre de l'article)
+      const titre = r.titre ? dPropre(r.titre.replace(/[.:;,]+$/, '')).slice(0, 80) : '';
+      if (titre && titre.length >= 6) {
+        const joli = await dCheminLibre(doc.dossier, titre, 'pdf');
+        try { await Filesystem.rename({from: vers, to: joli, directory: 'DOCUMENTS', toDirectory: 'DOCUMENTS'}); vers = joli; } catch (e) {}
+      }
+      let texte = '';
+      try { texte = ((await D.texteDuPdf({chemin: await dUri(vers)})).texte || '').slice(0, 4000); } catch (e) {}
+      const nouveau = {id: 'd' + Date.now().toString(36), nom: vers.split('/').pop().replace(/\.pdf$/, ''), dossier: doc.dossier, chemin: vers,
+        type: 'pdf', octets: r.octets, pages: r.pages, date: Date.now(), texte, source: 'vrai'};
+      index.push(nouveau); await dSauverIndex(index); rFermer(); vueDocs();
+      toast(r.redressees ? 'PDF en vrai créé ✓ (page redressée)' : 'PDF en vrai créé ✓ (bords de page non trouvés : photo gardée entière)', !r.redressees);
+      if (D.lecteur) { try { await D.lecteur({chemin: await dUri(vers), titre: nouveau.nom}); } catch (e) {} }
+      return;
     }
     if (a === 'img-pdf') {
       occupe('Création du PDF…');

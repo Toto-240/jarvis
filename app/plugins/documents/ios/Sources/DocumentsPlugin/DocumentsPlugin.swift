@@ -6,6 +6,8 @@ import Vision
 import PDFKit
 import QuickLook
 import CoreText
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
 /// Jarvis — Documents : scanner (VisionKit), lecture du texte sur l'iPhone (Vision), création / compression de PDF,
 /// miniatures, et lecteur QuickLook (zoom, surligner, écrire, signer) — sans Internet ni abonnement.
@@ -23,7 +25,8 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         CAPPluginMethod(name: "texteDuPdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "miniature", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ouvrir", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "lecteur", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "lecteur", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vraiPdf", returnType: CAPPluginReturnPromise)
     ]
 
     private var appelScan: CAPPluginCall?
@@ -301,6 +304,158 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
             ql.delegate = self
             self.bridge?.viewController?.present(ql, animated: true)
         }
+    }
+
+    // MARK: - « PDF en vrai » : une photo de document devient un vrai scan
+    /// page détectée et redressée, fond blanchi et texte net, sur une page A4, avec le texte sélectionnable et un titre
+    @objc func vraiPdf(_ call: CAPPluginCall) {
+        guard let source = url(call.getString("source")), let sortie = url(call.getString("sortie")) else { call.reject("Paramètres manquants"); return }
+        let qualite = CGFloat(call.getDouble("qualite") ?? 0.72)
+        DispatchQueue.global(qos: .userInitiated).async {
+            var images: [UIImage] = []
+            if source.pathExtension.lowercased() == "pdf" {
+                guard let d = PDFDocument(url: source) else { call.reject("PDF illisible"); return }
+                for i in 0..<d.pageCount {
+                    guard let pg = d.page(at: i) else { continue }
+                    let b = pg.bounds(for: .mediaBox)
+                    let echelle = min(3000 / max(b.width, b.height), 4)
+                    images.append(pg.thumbnail(of: CGSize(width: b.width * echelle, height: b.height * echelle), for: .mediaBox))
+                }
+            } else if let img = UIImage(contentsOfFile: source.path) {
+                images = [img]
+            }
+            guard !images.isEmpty else { call.reject("Image illisible"); return }
+            var pagesRedressees = 0
+            let propres: [UIImage] = images.map { brute in
+                autoreleasepool {
+                    let (img, ok) = self.redresser(brute)
+                    if ok { pagesRedressees += 1 }
+                    return self.nettoyer(img)
+                }
+            }
+            // titre : la ligne écrite le plus gros (souvent le titre de l'article)
+            var titre = call.getString("titre") ?? ""
+            let lignes = self.ocr(propres[0])
+            if let gros = lignes.filter({ $0.0.count >= 6 }).max(by: { $0.1.height < $1.1.height }) {
+                titre = gros.0.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            do {
+                let nb = try self.ecrireA4(propres, vers: sortie, qualite: qualite, titre: titre)
+                call.resolve(["chemin": sortie.absoluteString, "octets": self.taille(sortie), "pages": propres.count,
+                              "pagesTexte": nb, "redressees": pagesRedressees, "titre": titre])
+            } catch {
+                call.reject("Écriture du PDF impossible : \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// trouve la feuille dans la photo et la remet bien droite (comme un scanner)
+    private func redresser(_ brute: UIImage) -> (UIImage, Bool) {
+        let img = redimensionner(brute, maxPx: 3200)
+        guard let cg = img.cgImage else { return (img, false) }
+        let ci = CIImage(cgImage: cg)
+        var obs: VNRectangleObservation?
+        if #available(iOS 15.0, *) {
+            let r = VNDetectDocumentSegmentationRequest()
+            try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([r])
+            obs = r.results?.first
+        }
+        if obs == nil {
+            let r = VNDetectRectanglesRequest()
+            r.minimumAspectRatio = 0.3
+            r.maximumObservations = 1
+            r.minimumSize = 0.3
+            r.quadratureTolerance = 30
+            try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([r])
+            obs = r.results?.first
+        }
+        guard let o = obs, o.confidence > 0.5 else { return (img, false) }
+        // on ignore une « feuille » minuscule (mauvaise détection)
+        let aire = abs((o.topRight.x - o.topLeft.x) * (o.topLeft.y - o.bottomLeft.y))
+        if aire < 0.2 { return (img, false) }
+        let w = ci.extent.width, h = ci.extent.height
+        let pt = { (p: CGPoint) in CIVector(x: p.x * w, y: p.y * h) }
+        let f = CIFilter.perspectiveCorrection()
+        f.inputImage = ci
+        f.topLeft = pt(o.topLeft).cgPointValue
+        f.topRight = pt(o.topRight).cgPointValue
+        f.bottomLeft = pt(o.bottomLeft).cgPointValue
+        f.bottomRight = pt(o.bottomRight).cgPointValue
+        guard let out = f.outputImage, let res = CIContext().createCGImage(out, from: out.extent) else { return (img, false) }
+        return (UIImage(cgImage: res), true)
+    }
+
+    /// fond blanc, texte net et contrasté (garde les couleurs des photos)
+    private func nettoyer(_ img: UIImage) -> UIImage {
+        guard let cg = img.cgImage else { return img }
+        var ci = CIImage(cgImage: cg)
+        if #available(iOS 15.0, *) {
+            let d = CIFilter.documentEnhancer()
+            d.inputImage = ci
+            d.amount = 1.0
+            if let o = d.outputImage { ci = o }
+        } else {
+            let c = CIFilter.colorControls()
+            c.inputImage = ci; c.contrast = 1.25; c.brightness = 0.05; c.saturation = 1.0
+            if let o = c.outputImage { ci = o }
+        }
+        let n = CIFilter.sharpenLuminance()
+        n.inputImage = ci
+        n.sharpness = 0.5
+        if let o = n.outputImage { ci = o }
+        guard let res = CIContext().createCGImage(ci, from: ci.extent) else { return img }
+        return UIImage(cgImage: res)
+    }
+
+    /// pages A4 (portrait ou paysage selon l'image), image centrée, couche de texte mot à mot, titre du document
+    private func ecrireA4(_ images: [UIImage], vers sortie: URL, qualite: CGFloat, titre: String) throws -> Int {
+        let format = UIGraphicsPDFRendererFormat()
+        var info: [String: Any] = [kCGPDFContextCreator as String: "Jarvis"]
+        if !titre.isEmpty { info[kCGPDFContextTitle as String] = titre }
+        format.documentInfo = info
+        let a4 = CGSize(width: 595.28, height: 841.89)
+        let rendu = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: a4), format: format)
+        var pagesTexte = 0
+        try FileManager.default.createDirectory(at: sortie.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try rendu.writePDF(to: sortie) { ctx in
+            for brute in images {
+                autoreleasepool {
+                    let img = redimensionner(brute, maxPx: 2600)
+                    let paysage = img.size.width > img.size.height * 1.1
+                    let page = paysage ? CGRect(x: 0, y: 0, width: a4.height, height: a4.width) : CGRect(origin: .zero, size: a4)
+                    ctx.beginPage(withBounds: page, pageInfo: [:])
+                    UIColor.white.setFill()
+                    UIRectFill(page)
+                    let marge: CGFloat = 14
+                    let dispo = page.insetBy(dx: marge, dy: marge)
+                    let e = min(dispo.width / img.size.width, dispo.height / img.size.height)
+                    let cadre = CGRect(x: dispo.midX - img.size.width * e / 2, y: dispo.midY - img.size.height * e / 2,
+                                       width: img.size.width * e, height: img.size.height * e)
+                    let jpeg = img.jpegData(compressionQuality: qualite) ?? Data()
+                    (UIImage(data: jpeg) ?? img).draw(in: cadre)
+                    let mots = ocrMots(img)
+                    if !mots.isEmpty { pagesTexte += 1 }
+                    let cg = ctx.cgContext
+                    cg.saveGState()
+                    cg.translateBy(x: 0, y: page.height)
+                    cg.scaleBy(x: 1, y: -1)
+                    cg.setTextDrawingMode(.invisible)
+                    let bas = page.height - cadre.maxY   // le cadre, mesuré depuis le bas de la page
+                    for (t, r) in mots {
+                        let boite = CGRect(x: cadre.minX + r.minX * cadre.width, y: bas + r.minY * cadre.height,
+                                           width: r.width * cadre.width, height: r.height * cadre.height)
+                        let police = CTFontCreateWithName("Helvetica" as CFString, max(boite.height * 0.85, 2), nil)
+                        let ligne = CTLineCreateWithAttributedString(NSAttributedString(string: t + " ", attributes: [.font: police]))
+                        let largeur = CGFloat(CTLineGetTypographicBounds(ligne, nil, nil, nil))
+                        cg.textMatrix = CGAffineTransform(scaleX: largeur > 0 ? boite.width / largeur : 1, y: 1)
+                        cg.textPosition = CGPoint(x: boite.minX, y: boite.minY + boite.height * 0.15)
+                        CTLineDraw(ligne, cg)
+                    }
+                    cg.restoreGState()
+                }
+            }
+        }
+        return pagesTexte
     }
 
     /// vrai lecteur PDF : lire, chercher, surligner, souligner, ajouter du texte, remplir les formulaires, signer
