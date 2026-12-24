@@ -284,7 +284,7 @@ async function dFeuilleDoc(id) {
     <p class="note" style="margin:0 0 10px">${esc(doc.type.toUpperCase())} · ${dTaille(doc.octets || 0)}${doc.pages ? ' · ' + doc.pages + ' page' + (doc.pages > 1 ? 's' : '') : ''} · 📁 ${esc(doc.dossier)}</p>
     <button class="btn plein" id="dd-ouvrir">${pdf ? '📖 Lire · surligner · annoter · signer' : 'Ouvrir'}</button>
     <div class="d-liste-act">
-      ${pdf || image ? '<button data-a="vrai" class="d-vrai">📄 PDF en vrai <small>page redressée, fond blanc, comme un scanner</small></button>' : ''}
+      ${pdf || image ? '<button data-a="vrai" class="d-vrai">📄 PDF en vrai <small>texte retapé et remis en page, fichier léger</small></button>' : ''}
       ${pdf ? '<button data-a="compresser">🗜 Compresser</button><button data-a="docx">📝 En Word</button><button data-a="txt">🔤 En texte</button>' : ''}
       ${image ? '<button data-a="img-pdf">📄 En PDF</button><button data-a="img-docx">📝 En Word</button><button data-a="img-txt">🔤 En texte</button>' : ''}
       <button data-a="partager">📤 Partager / envoyer</button>
@@ -366,21 +366,20 @@ async function dAction(a, doc, index, bouton) {
       return dEnregistrerTexte(a === 'img-txt' ? 'txt' : 'docx', doc, t, index);
     }
     if (a === 'vrai') {
-      occupe('📄 Redressement et nettoyage…');
-      let vers = await dCheminLibre(doc.dossier, doc.nom + ' (vrai PDF)', 'pdf');
-      const r = await D.vraiPdf({source: uri, sortie: await dUri(vers), titre: doc.nom, qualite: 0.72});
-      // nommé d'après le titre trouvé sur la page (ex. le titre de l'article)
-      const titre = r.titre ? dPropre(r.titre.replace(/[.:;,]+$/, '')).slice(0, 80) : '';
-      if (titre && titre.length >= 6) {
-        const joli = await dCheminLibre(doc.dossier, titre, 'pdf');
-        try { await Filesystem.rename({from: vers, to: joli, directory: 'DOCUMENTS', toDirectory: 'DOCUMENTS'}); vers = joli; } catch (e) {}
-      }
+      occupe('📄 Lecture de la page…');
+      const lu = await D.lignesTexte({source: uri});
+      const mp = dMiseEnPage(lu.pages || []);
+      if (!mp.nb) { toast('Aucun texte reconnu sur cette page', true); rFermer(); return; }
+      occupe('📄 Mise en page…');
+      const nom = mp.titre && mp.titre.length >= 6 ? mp.titre.replace(/[.:;,]+$/, '') : doc.nom + ' (vrai PDF)';
+      const vers = await dCheminLibre(doc.dossier, nom, 'pdf');
+      const r = await D.htmlEnPdf({html: mp.html, sortie: await dUri(vers), titre: mp.titre || doc.nom});
       let texte = '';
       try { texte = ((await D.texteDuPdf({chemin: await dUri(vers)})).texte || '').slice(0, 4000); } catch (e) {}
       const nouveau = {id: 'd' + Date.now().toString(36), nom: vers.split('/').pop().replace(/\.pdf$/, ''), dossier: doc.dossier, chemin: vers,
         type: 'pdf', octets: r.octets, pages: r.pages, date: Date.now(), texte, source: 'vrai'};
       index.push(nouveau); await dSauverIndex(index); rFermer(); vueDocs();
-      toast(r.redressees ? 'PDF en vrai créé ✓ (page redressée)' : 'PDF en vrai créé ✓ (bords de page non trouvés : photo gardée entière)', !r.redressees);
+      toast(`Vrai PDF créé ✓ ${dTaille(r.octets)} · ${r.pages} page${r.pages > 1 ? 's' : ''} · relis-le, la lecture peut faire des fautes`);
       if (D.lecteur) { try { await D.lecteur({chemin: await dUri(vers), titre: nouveau.nom}); } catch (e) {} }
       return;
     }
@@ -402,4 +401,107 @@ async function dEnregistrerTexte(format, doc, t, index) {
   index.push({id: 'd' + Date.now().toString(36), nom: vers.split('/').pop().replace(/\.[^.]+$/, ''), dossier: doc.dossier, chemin: vers, type: format,
     octets: blob.size, pages: 0, date: Date.now(), texte: t.slice(0, 4000), source: 'conversion'});
   await dSauverIndex(index); rFermer(); toast(`${format === 'docx' ? 'Word' : 'Texte'} créé ✓`); vueDocs();
+}
+
+// ===== « PDF en vrai » : le texte d'une photo de page est remis en page comme un vrai document =====
+// lignes OCR (x, y, w, h en fraction de la page, origine en haut à gauche) → titres, chapeau, paragraphes dans le bon ordre de lecture
+function dMiseEnPage(pages) {
+  const blocsDoc = [];
+  for (const pg of pages) {
+    const R = pg.ratio || 0.707;   // largeur / hauteur : on mesure tout en « hauteurs de page »
+    let L = (pg.lignes || []).map(l => ({t: String(l.t || '').replace(/\s+/g, ' ').trim(), x: l.x * R, y: l.y, w: l.w * R, h: l.h, c: l.c == null ? 1 : l.c}))
+      .filter(l => (l.t.match(/[A-Za-zÀ-ÿ0-9]/g) || []).length >= 2 && l.c >= 0.3);
+    // bouts de ligne sur la même rangée et collés : une seule ligne
+    L.sort((a, b) => a.y - b.y || a.x - b.x);
+    const fus = [];
+    for (const l of L) {
+      const p = fus.find(f => Math.abs((f.y + f.h / 2) - (l.y + l.h / 2)) < Math.min(f.h, l.h) * 0.5 && Math.abs(f.h - l.h) < Math.max(f.h, l.h) * 0.4
+        && l.x > f.x && l.x - (f.x + f.w) < f.h * 1.2 && l.x - (f.x + f.w) > -f.h * 0.5);
+      if (p) { p.t += ' ' + l.t; const fin = Math.max(p.x + p.w, l.x + l.w); p.y = Math.min(p.y, l.y); p.w = fin - p.x; p.h = Math.max(p.h, l.h); }
+      else fus.push(Object.assign({}, l));
+    }
+    L = fus;
+    if (!L.length) continue;
+    const hs = L.map(l => l.h).sort((a, b) => a - b), med = hs[Math.floor(hs.length / 2)];
+    // découpe en blocs (colonnes, titres…) en coupant dans les grands espaces vides
+    const decouper = (bx, prof) => {
+      if (bx.length <= 1 || prof > 40) return [bx];
+      const trou = axe => {
+        const s = bx.map(b => axe === 'y' ? [b.y, b.y + b.h] : [b.x, b.x + b.w]).sort((a, b) => a[0] - b[0]);
+        let fin = s[0][1], g = null;
+        for (let i = 1; i < s.length; i++) { const e = s[i][0] - fin; if (e > 0 && (!g || e > g.e)) g = {e, a: fin + e / 2}; fin = Math.max(fin, s[i][1]); }
+        return g;
+      };
+      const gy = trou('y'), gx = trou('x');
+      const okY = gy && gy.e > med * 0.6, okX = gx && gx.e > med * 0.45;
+      let axe = null;
+      if (okY && okX) axe = gy.e >= gx.e ? 'y' : 'x'; else if (okY) axe = 'y'; else if (okX) axe = 'x';
+      if (!axe) return [bx];
+      const g = axe === 'y' ? gy : gx;
+      const A = bx.filter(b => (axe === 'y' ? b.y + b.h / 2 : b.x + b.w / 2) < g.a), B = bx.filter(b => !A.includes(b));
+      return [...decouper(A, prof + 1), ...decouper(B, prof + 1)];
+    };
+    for (const bloc of decouper(L, 0)) {
+      bloc.sort((a, b) => a.y - b.y);
+      const hm = bloc.reduce((s, l) => s + l.h, 0) / bloc.length;
+      const gauche = Math.min(...bloc.map(l => l.x)), droite = Math.max(...bloc.map(l => l.x + l.w)), larg = droite - gauche;
+      const sorte = hm >= med * 2.1 ? 'h1' : hm >= med * 1.5 ? 'h2' : hm >= med * 1.18 ? 'chapo' : hm <= med * 0.82 ? 'petit' : 'p';
+      const paras = [];
+      let cur = null, prec = null;
+      for (const l of bloc) {
+        let nouveau = !cur;
+        if (prec && sorte !== 'h1' && sorte !== 'h2') {
+          const ecart = l.y - (prec.y + prec.h);
+          const finPhrase = /[.!?»:"”)]$/.test(prec.t);
+          if (ecart > hm * 0.75) nouveau = true;
+          else if (finPhrase && (l.x - gauche > larg * 0.04 || prec.x + prec.w < droite - larg * 0.18)) nouveau = true;
+        }
+        if (prec && /^[-–•·»>]\s?[A-ZÀ-Ý0-9]/.test(l.t)) nouveau = true;   // listes (ingrédients…)
+        if (nouveau) { cur = {sorte, t: l.t, hm}; paras.push(cur); }
+        else if (/[A-Za-zÀ-ÿ][-‐]$/.test(cur.t) && /^[a-zà-ÿ]/.test(l.t)) cur.t = cur.t.replace(/[-‐]$/, '') + l.t;
+        else cur.t += ' ' + l.t;
+        prec = l;
+      }
+      blocsDoc.push(...paras);
+    }
+  }
+  // ménage : bruit (bouts de photo, numéro de page) et paragraphes coupés entre deux colonnes
+  const propres = [];
+  for (const b of blocsDoc) {
+    if ((b.t.match(/[A-Za-zÀ-ÿ]/g) || []).length < 5) continue;
+    let k = propres.length - 1;
+    while (k >= 0 && propres[k].sorte === 'petit' && b.sorte === 'p') k--;   // on saute les légendes de photo
+    if (b.sorte === 'p' && /^[a-zà-ÿ]/.test(b.t))   // mot coupé « enco- » … « re » avec une légende entre les deux
+      for (let j = propres.length - 1; j >= Math.max(0, propres.length - 4); j--) if (propres[j].sorte === 'p' && /[A-Za-zÀ-ÿ][-‐]$/.test(propres[j].t)) { k = j; break; }
+    const d = propres[k];
+    if (d && d.sorte === 'p' && b.sorte === 'p' && !/[.!?»:"”)]$/.test(d.t) && /^[a-zà-ÿ]/.test(b.t)) {
+      d.t = /[A-Za-zÀ-ÿ][-‐]$/.test(d.t) ? d.t.replace(/[-‐]$/, '') + b.t : d.t + ' ' + b.t;
+      continue;
+    }
+    propres.push(b);
+  }
+  blocsDoc.length = 0; blocsDoc.push(...propres);
+  // titre du document : le plus gros titre
+  const t1 = blocsDoc.filter(b => b.sorte === 'h1' || b.sorte === 'h2').sort((a, b) => b.hm - a.hm)[0];
+  const titre = t1 ? t1.t.replace(/\s+/g, ' ').trim() : '';
+  for (const b of blocsDoc) if (b.sorte === 'h1' && b !== t1) b.sorte = 'h2';   // un seul grand titre
+  const corps = blocsDoc.map(b => {
+    const t = esc(b.t.replace(/ ([,.])/g, '$1').replace(/\s+/g, ' ').trim());
+    if (b.sorte === 'h1') return `<h1>${t}</h1>`;
+    if (b.sorte === 'h2') return `<h2>${t}</h2>`;
+    if (b.sorte === 'chapo') return `<p class="chapo">${t}</p>`;
+    if (b.sorte === 'petit') return `<p class="petit">${t}</p>`;
+    if (/^[-–•·»>]\s?[A-ZÀ-Ý0-9]/.test(b.t)) return `<p class="liste">${t}</p>`;
+    return `<p>${t}</p>`;
+  }).join('\n');
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>
+body{font-family:Georgia,'Times New Roman',serif;font-size:11.5pt;line-height:1.5;color:#111;margin:0}
+h1{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:22pt;line-height:1.15;margin:0 0 12pt;font-weight:800}
+h2{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:14.5pt;line-height:1.25;margin:16pt 0 6pt;font-weight:700}
+p{margin:0 0 8pt;text-align:justify;-webkit-hyphens:auto;hyphens:auto}
+p.chapo{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:12.5pt;font-weight:600;line-height:1.4;text-align:left;margin-bottom:12pt}
+p.liste{margin:0 0 3pt 12pt;text-align:left}
+p.petit{font-size:9pt;color:#555;font-style:italic;text-align:left}
+</style></head><body>${corps}</body></html>`;
+  return {html, titre, nb: blocsDoc.length};
 }

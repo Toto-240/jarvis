@@ -26,7 +26,9 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         CAPPluginMethod(name: "miniature", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ouvrir", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lecteur", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "vraiPdf", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "vraiPdf", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lignesTexte", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "htmlEnPdf", returnType: CAPPluginReturnPromise)
     ]
 
     private var appelScan: CAPPluginCall?
@@ -343,6 +345,75 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
                 let nb = try self.ecrireA4(propres, vers: sortie, qualite: qualite, titre: titre)
                 call.resolve(["chemin": sortie.absoluteString, "octets": self.taille(sortie), "pages": propres.count,
                               "pagesTexte": nb, "redressees": pagesRedressees, "titre": titre])
+            } catch {
+                call.reject("Écriture du PDF impossible : \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// lit le texte d'une photo ou d'un PDF scanné, ligne par ligne avec sa place (page redressée d'abord)
+    @objc func lignesTexte(_ call: CAPPluginCall) {
+        guard let source = url(call.getString("source")) else { call.reject("Paramètres manquants"); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var images: [UIImage] = []
+            if source.pathExtension.lowercased() == "pdf" {
+                guard let d = PDFDocument(url: source) else { call.reject("PDF illisible"); return }
+                for i in 0..<min(d.pageCount, 30) {
+                    guard let pg = d.page(at: i) else { continue }
+                    let b = pg.bounds(for: .mediaBox)
+                    let e = min(3200 / max(b.width, b.height), 5)
+                    images.append(pg.thumbnail(of: CGSize(width: b.width * e, height: b.height * e), for: .mediaBox))
+                }
+            } else if let img = UIImage(contentsOfFile: source.path) { images = [img] }
+            guard !images.isEmpty else { call.reject("Image illisible"); return }
+            var pages: [[String: Any]] = []
+            for brute in images {
+                autoreleasepool {
+                    let img = self.nettoyer(self.redresser(brute).0)
+                    guard let cg = img.cgImage else { return }
+                    let req = VNRecognizeTextRequest()
+                    req.recognitionLevel = .accurate
+                    req.usesLanguageCorrection = true
+                    req.recognitionLanguages = ["fr-FR", "en-US"]
+                    try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+                    let lignes: [[String: Any]] = (req.results ?? []).compactMap { o in
+                        guard let c = o.topCandidates(1).first else { return nil }
+                        let r = o.boundingBox
+                        return ["t": c.string, "x": r.minX, "y": 1 - r.maxY, "w": r.width, "h": r.height, "c": c.confidence]
+                    }
+                    pages.append(["lignes": lignes, "ratio": img.size.width / max(img.size.height, 1)])
+                }
+            }
+            call.resolve(["pages": pages])
+        }
+    }
+
+    /// met une page HTML en vrai PDF A4 (texte, titres, paragraphes)
+    @objc func htmlEnPdf(_ call: CAPPluginCall) {
+        guard let html = call.getString("html"), let sortie = url(call.getString("sortie")) else { call.reject("Paramètres manquants"); return }
+        let titre = call.getString("titre") ?? ""
+        DispatchQueue.main.async {
+            let fmt = UIMarkupTextPrintFormatter(markupText: html)
+            let r = UIPrintPageRenderer()
+            r.addPrintFormatter(fmt, startingAtPageAt: 0)
+            let page = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
+            r.setValue(NSValue(cgRect: page), forKey: "paperRect")
+            r.setValue(NSValue(cgRect: page.insetBy(dx: 52, dy: 58)), forKey: "printableRect")
+            var info: [String: Any] = [kCGPDFContextCreator as String: "Jarvis"]
+            if !titre.isEmpty { info[kCGPDFContextTitle as String] = titre }
+            let data = NSMutableData()
+            UIGraphicsBeginPDFContextToData(data, page, info)
+            r.prepare(forDrawingPages: NSRange(location: 0, length: r.numberOfPages))
+            let n = r.numberOfPages
+            for i in 0..<n {
+                UIGraphicsBeginPDFPage()
+                r.drawPage(at: i, in: UIGraphicsGetPDFContextBounds())
+            }
+            UIGraphicsEndPDFContext()
+            do {
+                try FileManager.default.createDirectory(at: sortie.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: sortie, options: .atomic)
+                call.resolve(["chemin": sortie.absoluteString, "octets": data.length, "pages": n])
             } catch {
                 call.reject("Écriture du PDF impossible : \(error.localizedDescription)")
             }
