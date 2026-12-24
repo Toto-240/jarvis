@@ -1644,6 +1644,72 @@ async function rafraichirListeCine(forcer) {
 }
 
 // ------------------------------------------------------------------ NOTIFICATIONS (sorties ciné, sans serveur)
+// ---------- interrupteurs de toutes les notifications (Réglages › Notifications)
+const NOTIFS_IPHONE = [
+  ['cine', '🎬 Sorties de films', 'Films de ta liste : la veille à 19 h et le jour J à 9 h'],
+  ['repas', '🍲 Repas', 'Décongélation et rappels du planning'],
+  ['notes', '📝 Notes', 'Rappels des notes importantes'],
+  ['trajets', '🚌 Trajets', '« Pars dans 5 min »'],
+  ['focus', '⏱ Focus', 'Fin de séance et de pause'],
+  ['culture', '🧠 Culture G', 'Rappel du fait du jour (heure réglée dans Culture G)'],
+];
+const NOTIFS_ROBOTS = [
+  ['alternance', '💼 Offres d\'alternance iziA', 'Les nouvelles offres (la demande de code iziA reste toujours active)'],
+  ['actu', '🚨 Actu cyber', 'Failles graves'],
+  ['meteo', '🌦 Météo du matin', 'Heure réglée dans Météo'],
+  ['trafic', '🚧 Trafic TCL', 'Perturbations sur tes lignes'],
+];
+async function notifOk(cle) {
+  const m = await Stock.lire('notifs_on', {});
+  if (cle in m) return !!m[cle];
+  if (cle === 'cine') return !!(await reglages()).notifs_cine;
+  return true;
+}
+async function replanifierTout() {
+  planifierNotifsCine(false); rPlanifier(false); nPlanifier(false); tPlanifier(false);
+  try { const f = await fAvancer(); fPlanifier(f.e, f.c); } catch (e) {}
+  const h = await Stock.lire('cg_rappel', null); cgPlanifier(h || null);
+}
+
+// interrupteurs dans Réglages : iPhone (tout de suite) et robots (fichier notifs.json du dépôt jarvis-cine)
+function brancherNotifs() {
+  document.querySelectorAll('[data-nt]').forEach(c => c.onchange = async () => {
+    const m = await Stock.lire('notifs_on', {}); m[c.dataset.nt] = c.checked; await Stock.ecrire('notifs_on', m);
+    await replanifierTout();
+    const n = NOTIFS_IPHONE.find(x => x[0] === c.dataset.nt);
+    toast(`${n ? n[1] : 'Notification'} : ${c.checked ? 'activée 🔔' : 'désactivée 🔕'}`);
+  });
+  const zone = $('#nt-robots'); if (!zone) return;
+  let sha = null, cfg = {};
+  const dessiner = actif => {
+    zone.innerHTML = NOTIFS_ROBOTS.map(([k, t, d]) => `<label class="ligne nt-l"><span>${t}<br><small class="note">${d}</small></span>
+      <input type="checkbox" data-nr="${k}" ${cfg[k] !== false ? 'checked' : ''} ${actif ? '' : 'disabled'}></label>`).join('')
+      + (actif ? '' : '<p class="note" style="margin:6px 0 0">Ajoute le jeton GitHub (jarvis-cine) plus haut pour régler les robots.</p>');
+    zone.querySelectorAll('[data-nr]').forEach(c => c.onchange = async () => {
+      const avant = !c.checked; c.disabled = true;
+      try {
+        cfg[c.dataset.nr] = c.checked;
+        const r = await ghCine('notifs.json', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(Object.assign({message: 'Notifications : réglage depuis Jarvis', branch: 'main', content: b64utf8(JSON.stringify(cfg, null, 2))}, sha ? {sha} : {}))});
+        if (r.status === 409 || r.status === 422) throw new Error('Réglage modifié ailleurs : rouvre les Réglages');
+        if (!r.ok) throw new Error('GitHub : erreur ' + r.status);
+        sha = (await r.json()).content.sha;
+        const n = NOTIFS_ROBOTS.find(x => x[0] === c.dataset.nr);
+        toast(`${n[1]} : ${c.checked ? 'activée 🔔' : 'désactivée 🔕'}`);
+      } catch (e) { cfg[c.dataset.nr] = avant; c.checked = avant; toast(e.message, true); }
+      c.disabled = false;
+    });
+  };
+  (async () => {
+    if (!(await reglages()).gh_cine) return dessiner(false);
+    try {
+      const r = await ghCine('notifs.json?ref=main&t=' + Date.now());
+      if (r.ok) { const j = await r.json(); sha = j.sha; cfg = JSON.parse(utf8b64(j.content)); }
+      dessiner(true);
+    } catch (e) { dessiner(false); zone.insertAdjacentHTML('beforeend', `<p class="note">${esc(e.message)}</p>`); }
+  })();
+}
+
 async function planifierNotifsCine(demander) {
   if (!LocalNotifications) return;
   const r = await reglages();
@@ -1651,7 +1717,7 @@ async function planifierNotifsCine(demander) {
     const pend = await LocalNotifications.getPending();
     const nos = (pend.notifications || []).filter(n => n.extra && n.extra.cine);
     if (nos.length) await LocalNotifications.cancel({notifications: nos.map(n => ({id: n.id}))});
-    if (!r.notifs_cine) return;
+    if (!(await notifOk('cine'))) return;
     let perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted' && demander) perm = await LocalNotifications.requestPermissions();
     if (perm.display !== 'granted') return;
@@ -1730,9 +1796,14 @@ async function vueReglages() {
 </div>
     <h2>📦 Mes apps</h2><div class="carte">
       ${champ('depots', 'Dépôts GitHub suivis (séparés par des virgules)', r.depots)}</div>
-    <h2>🔔 Notifications</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
-      <span>Sorties des films de ma liste<br><small class="note">La veille à 19 h et le jour J à 9 h</small></span>
-      <input type="checkbox" id="notifs_cine" ${r.notifs_cine ? 'checked' : ''} style="width:24px;height:24px"></label></div>
+    <h2>🔔 Notifications</h2><div class="carte">
+      <p class="note" style="margin:0 0 8px">Active seulement celles dont tu as besoin.</p>
+      <b class="nt-g">Sur l'iPhone</b>
+      ${await (async () => { const out = []; for (const [k, t, d] of NOTIFS_IPHONE) out.push(`<label class="ligne nt-l"><span>${t}<br><small class="note">${d}</small></span>
+        <input type="checkbox" data-nt="${k}" ${(await notifOk(k)) ? 'checked' : ''}></label>`); return out.join(''); })()}
+      <b class="nt-g">Robots (via l'appli ntfy)</b>
+      <div id="nt-robots"><p class="note">Chargement…</p></div>
+      <p class="note" style="margin:10px 0 0">Les rappels de cours de Mon ECAM se règlent dans Mon ECAM. Pour tout couper d'un coup : Réglages de l'iPhone › Notifications › Jarvis.</p></div>
     ${await htmlSauvegarde()}
     <h2>📷 Appareil photo</h2><div class="carte"><label class="ligne" style="justify-content:space-between">
       <span>Jarvis peut utiliser l'appareil photo<br><small class="note">Pour le scanner de Documents. Désactivé : Jarvis ne l'ouvre jamais.</small></span>
@@ -1756,6 +1827,7 @@ async function vueReglages() {
   const lire = () => { const o = Object.assign({}, r); Object.keys(REGLAGES_DEFAUT).forEach(k => { const el = $('#' + k);
     if (el) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; };
   brancherSauvegarde();
+  brancherNotifs();
   $('#camera_on').onchange = async e => { await Stock.ecrire('camera_on', e.target.checked); toast(e.target.checked ? 'Appareil photo autorisé dans Jarvis 📷' : 'Appareil photo désactivé dans Jarvis 🚫'); };
   $('#ouvrir-reglages-ios').onclick = async () => {
     try { if (AppLauncher) { await AppLauncher.openUrl({url: 'app-settings:'}); return; } } catch (e) {}

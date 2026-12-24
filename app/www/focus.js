@@ -45,7 +45,7 @@ async function fPlanifier(e, c) {
   if (typeof LocalNotifications === 'undefined' || !LocalNotifications) return;
   try {
     await LocalNotifications.cancel({notifications: [{id: F_NOTIF}, {id: F_NOTIF + 1}]});
-    if (!e.marche || !e.fin) return;
+    if (!e.marche || !e.fin || !(await notifOk('focus'))) return;
     let perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') perm = await LocalNotifications.requestPermissions();
     if (perm.display !== 'granted') return;

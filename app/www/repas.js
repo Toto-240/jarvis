@@ -433,6 +433,7 @@ async function rPlanifier(demander) {
     const pend = await LocalNotifications.getPending();
     const nos = (pend.notifications || []).filter(n => n.id >= 70000 && n.id < 80000);
     if (nos.length) await LocalNotifications.cancel({notifications: nos.map(n => ({id: n.id}))});
+    if (!(await notifOk('repas'))) return 0;
     let perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted' && demander) perm = await LocalNotifications.requestPermissions();
     if (perm.display !== 'granted') return null;

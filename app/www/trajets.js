@@ -373,7 +373,7 @@ async function tPlanifier(demander) {
     const nos = (pend.notifications || []).filter(x => x.id >= 81000 && x.id < 81100);
     if (nos.length) await LocalNotifications.cancel({notifications: nos.map(x => ({id: x.id}))});
     const c = await tCfg();
-    if (!c.alerte) return 0;
+    if (!c.alerte || !(await notifOk('trajets'))) return 0;
     const D = TRJ || await Stock.lire('trj_data', null);
     if (!TRF) TRF = await Stock.lire('trf_data', null);
     if (!D || !D.jours) return 0;

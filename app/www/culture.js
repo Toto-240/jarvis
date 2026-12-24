@@ -171,7 +171,7 @@ async function cgPlanifier(hhmm) {
   if (typeof LocalNotifications === 'undefined' || !LocalNotifications) { if (hhmm) toast("Les rappels marchent seulement dans l'appli sur l'iPhone", true); return !hhmm; }
   try {
     await LocalNotifications.cancel({notifications: [{id: CG_NOTIF}]});
-    if (!hhmm) return true;
+    if (!hhmm || !(await notifOk('culture'))) return true;
     let perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') perm = await LocalNotifications.requestPermissions();
     if (perm.display !== 'granted') { toast('Autorise les notifications de Jarvis dans les Réglages de l\'iPhone', true); return false; }
