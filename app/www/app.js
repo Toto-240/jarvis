@@ -130,6 +130,8 @@ const MINI_APPS = [
    ico: SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1.5-3M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/>')},
   {id: 'docs', nom: 'Documents', desc: 'Scanner, PDF, Word, compresser, lire et signer', coul: '#a3e635',
    ico: SVG('<path d="M6.5 3h7.5l4.5 4.5V19a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v4.5h4.5M8 12h8M8 15.5h5.5"/>')},
+  {id: 'revisions', nom: 'Révisions', desc: 'Réviser tes DS : cours, cartes, quiz', coul: '#22c55e',
+   ico: SVG('<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3M9 8l2 2 4-4"/>')},
   {id: 'reseau', nom: 'Réseau', desc: 'Les appareils de ton Wi-Fi', coul: '#2dd4bf',
    ico: SVG('<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>')},
   {id: 'cultes', nom: 'Films cultes', desc: 'Les films les mieux notés à cocher', coul: '#f43f5e',
@@ -166,7 +168,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, reseau: vueReseau};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, reseau: vueReseau, revisions: vueRevisions};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -175,7 +177,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', reseau: 'Réseau'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
@@ -198,6 +200,7 @@ const ICONES = {
   alternance: ['#a18cd1', '<path class="st" d="M9 6.3V4.9A1.9 1.9 0 0 1 10.9 3h2.2A1.9 1.9 0 0 1 15 4.9v1.4"/><rect class="p" x="2.4" y="6.3" width="19.2" height="14.2" rx="2.8"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M2.6 12.6h18.8"/><rect class="s2" x="10.2" y="10.9" width="3.6" height="3.4" rx=".9"/>'],
   docs: ['#a3e635', '<path class="p" d="M6.5 2.8h7.6l4.6 4.6v11.8a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2z"/><path class="s" d="M14.1 2.8v4.6h4.6z"/><path class="st" d="M8 12.2h8M8 15.6h5.6"/>'],
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
+  revisions: ['#22c55e', '<path class="s" d="M4.2 4.6A1.8 1.8 0 0 1 6 2.8h13.2v15.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path class="p" d="M4.2 20.2A1.8 1.8 0 0 0 6 22h13.2v-3.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path fill="none" stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8.6 9.6l2.2 2.2 4.4-4.6"/>'],
   reseau: ['#2dd4bf', '<path fill="none" stroke="var(--k)" stroke-width="2.1" stroke-linecap="round" d="M2.6 9.2a14 14 0 0 1 18.8 0M5.6 12.6a9.4 9.4 0 0 1 12.8 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle class="p" cx="12" cy="19.4" r="1.7"/>'],
   cultes: ['#f43f5e', '<rect class="s" x="2.6" y="4" width="18.8" height="16" rx="3.2"/><path class="p" d="M12 7.4l1.5 3.05 3.35.5-2.42 2.36.57 3.33L12 15.07l-3 1.57.57-3.33-2.42-2.36 3.35-.5z"/>'],
   culture: ['#facc15', '<path class="p" d="M12 2.4a7 7 0 0 0-4.2 12.6c.7.5 1.1 1.3 1.1 2.1v.4h6.2v-.4c0-.8.4-1.6 1.1-2.1A7 7 0 0 0 12 2.4z"/><rect class="s" x="8.9" y="18.6" width="6.2" height="1.8" rx=".9"/><rect class="s" x="9.9" y="21" width="4.2" height="1.6" rx=".8"/><path stroke="var(--k)" stroke-width="1.7" stroke-linecap="round" fill="none" d="M9.3 9.6a2.9 2.9 0 0 1 2.7-2.5"/>'],
