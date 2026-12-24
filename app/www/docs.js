@@ -282,7 +282,7 @@ async function dFeuilleDoc(id) {
   const image = ['jpg', 'jpeg', 'png', 'heic'].includes(doc.type), pdf = doc.type === 'pdf';
   rFeuille(`<div class="r-ftete"><b>${D_ICONES[doc.type] || D_ICONES.autre} ${esc(doc.nom)}</b><button class="btn sec petit" id="dd-x">Fermer</button></div>
     <p class="note" style="margin:0 0 10px">${esc(doc.type.toUpperCase())} · ${dTaille(doc.octets || 0)}${doc.pages ? ' · ' + doc.pages + ' page' + (doc.pages > 1 ? 's' : '') : ''} · 📁 ${esc(doc.dossier)}</p>
-    <button class="btn plein" id="dd-ouvrir">${pdf ? 'Ouvrir · surligner · signer' : 'Ouvrir'}</button>
+    <button class="btn plein" id="dd-ouvrir">${pdf ? '📖 Lire · surligner · annoter · signer' : 'Ouvrir'}</button>
     <div class="d-liste-act">
       ${pdf ? '<button data-a="compresser">🗜 Compresser</button><button data-a="docx">📝 En Word</button><button data-a="txt">🔤 En texte</button>' : ''}
       ${image ? '<button data-a="img-pdf">📄 En PDF</button><button data-a="img-docx">📝 En Word</button><button data-a="img-txt">🔤 En texte</button>' : ''}
@@ -296,7 +296,8 @@ async function dFeuilleDoc(id) {
     try {
       const uri = await dUri(doc.chemin);
       if (Docs()) {
-        const r = await Docs().ouvrir({chemin: uri});
+        // PDF : le lecteur de Jarvis (chercher, surligner, texte, formulaires, signature) ; le reste : aperçu iOS
+        const r = pdf && Docs().lecteur ? await Docs().lecteur({chemin: uri, titre: doc.nom}) : await Docs().ouvrir({chemin: uri});
         if (r && r.modifie) {   // annotations enregistrées : nouvelle taille, nouvelle miniature
           try { const st = await Filesystem.stat({path: doc.chemin, directory: 'DOCUMENTS'}); doc.octets = st.size; } catch (e) {}
           const m = await dMinis(); delete m[doc.id]; await Stock.ecrire('docs_mini', m);

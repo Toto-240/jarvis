@@ -22,7 +22,8 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         CAPPluginMethod(name: "compresserPdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "texteDuPdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "miniature", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "ouvrir", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "ouvrir", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lecteur", returnType: CAPPluginReturnPromise)
     ]
 
     private var appelScan: CAPPluginCall?
@@ -84,6 +85,35 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         }
     }
 
+    /// texte reconnu mot par mot (pour une couche de texte précise : sélection, recherche et surlignage au bon endroit)
+    private func ocrMots(_ img: UIImage) -> [(String, CGRect)] {
+        guard let cg = img.cgImage else { return [] }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = true
+        req.recognitionLanguages = ["fr-FR", "en-US"]
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+        var mots: [(String, CGRect)] = []
+        for o in req.results ?? [] {
+            guard let c = o.topCandidates(1).first else { continue }
+            let texte = c.string
+            var debut = texte.startIndex
+            var ajoute = false
+            while debut < texte.endIndex {
+                while debut < texte.endIndex, texte[debut] == " " { debut = texte.index(after: debut) }
+                if debut >= texte.endIndex { break }
+                var fin = debut
+                while fin < texte.endIndex, texte[fin] != " " { fin = texte.index(after: fin) }
+                if let b = try? c.boundingBox(for: debut..<fin)?.boundingBox, b.width > 0, b.height > 0 {
+                    mots.append((String(texte[debut..<fin]), b)); ajoute = true
+                }
+                debut = fin
+            }
+            if !ajoute { mots.append((texte, o.boundingBox)) }
+        }
+        return mots
+    }
+
     private func texteOrdonne(_ lignes: [(String, CGRect)]) -> String {
         // de haut en bas, puis de gauche à droite ; une ligne vide quand l'écart vertical est grand (paragraphe)
         let tri = lignes.sorted { a, b in
@@ -121,7 +151,7 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
                     ctx.beginPage(withBounds: page, pageInfo: [:])
                     compressee.draw(in: page)
                     guard texte else { return }
-                    let lignes = ocr(img)
+                    let lignes = ocrMots(img)
                     if !lignes.isEmpty { pagesTexte += 1 }
                     let cg = ctx.cgContext
                     cg.saveGState()
@@ -131,7 +161,7 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
                     for (t, r) in lignes {
                         let boite = CGRect(x: r.minX * page.width, y: r.minY * page.height, width: r.width * page.width, height: r.height * page.height)
                         let police = CTFontCreateWithName("Helvetica" as CFString, max(boite.height * 0.85, 2), nil)
-                        let ligne = CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [.font: police]))
+                        let ligne = CTLineCreateWithAttributedString(NSAttributedString(string: t + " ", attributes: [.font: police]))
                         let largeur = CGFloat(CTLineGetTypographicBounds(ligne, nil, nil, nil))
                         cg.textMatrix = CGAffineTransform(scaleX: largeur > 0 ? boite.width / largeur : 1, y: 1)
                         cg.textPosition = CGPoint(x: boite.minX, y: boite.minY + boite.height * 0.15)
@@ -273,6 +303,19 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         }
     }
 
+    /// vrai lecteur PDF : lire, chercher, surligner, souligner, ajouter du texte, remplir les formulaires, signer
+    @objc func lecteur(_ call: CAPPluginCall) {
+        guard let u = url(call.getString("chemin")), FileManager.default.fileExists(atPath: u.path) else { call.reject("Fichier introuvable"); return }
+        DispatchQueue.main.async {
+            guard let doc = PDFDocument(url: u) else { call.reject("PDF illisible"); return }
+            let l = LecteurPDF(url: u, document: doc, titre: call.getString("titre") ?? u.deletingPathExtension().lastPathComponent)
+            l.fin = { modifie in call.resolve(["modifie": modifie]) }
+            let nav = UINavigationController(rootViewController: l)
+            nav.modalPresentationStyle = .fullScreen
+            self.bridge?.viewController?.present(nav, animated: true)
+        }
+    }
+
     public func numberOfPreviewItems(in controller: QLPreviewController) -> Int { urlApercu == nil ? 0 : 1 }
 
     public func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
@@ -291,5 +334,222 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         appelApercu?.resolve(["modifie": apercuModifie])
         appelApercu = nil
         urlApercu = nil
+    }
+}
+
+
+/// Lecteur PDF de Jarvis (PDFKit)
+final class LecteurPDF: UIViewController, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+    let url: URL
+    var doc: PDFDocument
+    let titre: String
+    var fin: ((Bool) -> Void)?
+    private let vue = PDFView()
+    private let miniatures = PDFThumbnailView()
+    private let indicateur = UILabel()
+    private var hauteurPages: NSLayoutConstraint?
+    private var modifie = false
+    private var ajouts: [(PDFAnnotation, PDFPage)] = []
+
+    init(url: URL, document: PDFDocument, titre: String) {
+        self.url = url; self.doc = document; self.titre = titre
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        title = titre
+        vue.translatesAutoresizingMaskIntoConstraints = false
+        vue.document = doc
+        vue.autoScales = true
+        vue.displayMode = .singlePageContinuous
+        vue.displayDirection = .vertical
+        vue.backgroundColor = .secondarySystemBackground
+        if #available(iOS 16.0, *) { vue.isFindInteractionEnabled = true }
+        view.addSubview(vue)
+
+        miniatures.translatesAutoresizingMaskIntoConstraints = false
+        miniatures.pdfView = vue
+        miniatures.layoutMode = .horizontal
+        miniatures.thumbnailSize = CGSize(width: 40, height: 56)
+        miniatures.backgroundColor = .systemBackground
+        miniatures.isHidden = true
+        view.addSubview(miniatures)
+
+        indicateur.translatesAutoresizingMaskIntoConstraints = false
+        indicateur.font = .systemFont(ofSize: 13, weight: .semibold)
+        indicateur.textColor = .white
+        indicateur.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        indicateur.textAlignment = .center
+        indicateur.layer.cornerRadius = 10
+        indicateur.clipsToBounds = true
+        view.addSubview(indicateur)
+
+        let h = miniatures.heightAnchor.constraint(equalToConstant: 0)
+        hauteurPages = h
+        NSLayoutConstraint.activate([
+            h,
+            vue.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            vue.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            vue.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            vue.bottomAnchor.constraint(equalTo: miniatures.topAnchor),
+            miniatures.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            miniatures.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            miniatures.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            indicateur.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            indicateur.bottomAnchor.constraint(equalTo: miniatures.topAnchor, constant: -10),
+            indicateur.widthAnchor.constraint(greaterThanOrEqualToConstant: 64),
+            indicateur.heightAnchor.constraint(equalToConstant: 24),
+        ])
+
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Fermer", style: .done, target: self, action: #selector(fermer))
+        var droite: [UIBarButtonItem] = [UIBarButtonItem(barButtonSystemItem: .action, target: self, action: #selector(partager))]
+        if #available(iOS 16.0, *) {
+            droite.append(UIBarButtonItem(barButtonSystemItem: .search, target: self, action: #selector(chercher)))
+        }
+        navigationItem.rightBarButtonItems = droite
+
+        let espace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
+        toolbarItems = [
+            bouton("highlighter", "Surligner", #selector(surligner)), espace,
+            bouton("underline", "Souligner", #selector(souligner)), espace,
+            bouton("text.bubble", "Texte", #selector(ajouterTexte)), espace,
+            bouton("signature", "Signer / dessiner", #selector(dessiner)), espace,
+            bouton("arrow.uturn.backward", "Annuler", #selector(annuler)), espace,
+            bouton("square.grid.2x2", "Pages", #selector(basculerPages)),
+        ]
+        navigationController?.isToolbarHidden = false
+
+        NotificationCenter.default.addObserver(self, selector: #selector(pageChangee), name: .PDFViewPageChanged, object: vue)
+        pageChangee()
+    }
+
+    private func bouton(_ icone: String, _ nom: String, _ action: Selector) -> UIBarButtonItem {
+        let b = UIBarButtonItem(image: UIImage(systemName: icone), style: .plain, target: self, action: action)
+        b.accessibilityLabel = nom
+        return b
+    }
+
+    @objc private func pageChangee() {
+        guard let p = vue.currentPage else { return }
+        indicateur.text = "\(doc.index(for: p) + 1) / \(doc.pageCount)"
+    }
+
+    private func message(_ t: String) {
+        let a = UIAlertController(title: nil, message: t, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "OK", style: .default))
+        present(a, animated: true)
+    }
+
+    private func marquer(_ type: PDFAnnotationSubtype, couleur: UIColor) {
+        guard let sel = vue.currentSelection, !(sel.string ?? "").trimmingCharacters(in: .whitespaces).isEmpty else {
+            message("Sélectionne d'abord du texte : appui long sur un mot, puis étire la sélection."); return
+        }
+        for ligne in sel.selectionsByLine() {
+            for page in ligne.pages {
+                let a = PDFAnnotation(bounds: ligne.bounds(for: page), forType: type, withProperties: nil)
+                a.color = couleur
+                page.addAnnotation(a)
+                ajouts.append((a, page))
+            }
+        }
+        vue.clearSelection()
+        modifie = true
+    }
+    @objc private func surligner() { marquer(.highlight, couleur: UIColor.systemYellow.withAlphaComponent(0.5)) }
+    @objc private func souligner() { marquer(.underline, couleur: .systemRed) }
+
+    @objc private func ajouterTexte() {
+        guard let page = vue.currentPage else { return }
+        let a = UIAlertController(title: "Ajouter un texte", message: "Il sera placé au milieu de la page affichée.", preferredStyle: .alert)
+        a.addTextField { $0.placeholder = "Ton texte"; $0.autocapitalizationType = .sentences }
+        a.addAction(UIAlertAction(title: "Annuler", style: .cancel))
+        a.addAction(UIAlertAction(title: "Ajouter", style: .default) { [weak self] _ in
+            guard let self = self, let t = a.textFields?.first?.text, !t.isEmpty else { return }
+            let police = UIFont.systemFont(ofSize: 14)
+            let taille = (t as NSString).boundingRect(with: CGSize(width: 260, height: 1000), options: .usesLineFragmentOrigin,
+                                                       attributes: [.font: police], context: nil).size
+            let boite = page.bounds(for: .cropBox)
+            let r = CGRect(x: boite.midX - (taille.width + 12) / 2, y: boite.midY - (taille.height + 8) / 2,
+                           width: taille.width + 12, height: taille.height + 8)
+            let note = PDFAnnotation(bounds: r, forType: .freeText, withProperties: nil)
+            note.contents = t
+            note.font = police
+            note.fontColor = .black
+            note.color = UIColor.systemYellow.withAlphaComponent(0.85)
+            page.addAnnotation(note)
+            self.ajouts.append((note, page))
+            self.modifie = true
+        })
+        present(a, animated: true)
+    }
+
+    @objc private func annuler() {
+        guard let (a, p) = ajouts.popLast() else { message("Rien à annuler."); return }
+        p.removeAnnotation(a)
+        modifie = !ajouts.isEmpty || modifie
+    }
+
+    @objc private func basculerPages() {
+        let cache = !miniatures.isHidden
+        miniatures.isHidden = cache
+        hauteurPages?.constant = cache ? 0 : 76
+        UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+    }
+
+    @available(iOS 16.0, *)
+    @objc private func chercher() { vue.findInteraction.presentFindNavigator(showingReplace: false) }
+
+    private var aDesFormulaires: Bool {
+        for i in 0..<doc.pageCount { if doc.page(at: i)?.annotations.contains(where: { $0.type == "Widget" }) == true { return true } }
+        return false
+    }
+
+    @discardableResult private func enregistrer() -> Bool {
+        guard modifie || aDesFormulaires else { return false }
+        let ok = doc.write(to: url)
+        if ok { modifie = false; ajouts.removeAll() }
+        return ok
+    }
+
+    // signature et dessin à main levée : l'outil « Annoter » d'iOS, sur le fichier enregistré
+    private var dessinModifie = false
+    @objc private func dessiner() {
+        enregistrer()
+        dessinModifie = false
+        let ql = QLPreviewController()
+        ql.dataSource = self
+        ql.delegate = self
+        present(ql, animated: true)
+    }
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
+    func previewController(_ controller: QLPreviewController, editingModeFor previewItem: QLPreviewItem) -> QLPreviewItemEditingMode { .updateContents }
+    func previewController(_ controller: QLPreviewController, didUpdateContentsOf previewItem: QLPreviewItem) { dessinModifie = true }
+    func previewControllerDidDismiss(_ controller: QLPreviewController) {
+        guard dessinModifie, let nouveau = PDFDocument(url: url) else { return }
+        doc = nouveau
+        vue.document = nouveau
+        miniatures.pdfView = vue
+        dejaModifie = true
+        pageChangee()
+    }
+    private var dejaModifie = false
+
+    @objc private func partager() {
+        enregistrer()
+        let a = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        a.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItems?.first
+        present(a, animated: true)
+    }
+
+    @objc private func fermer() {
+        let avant = modifie || dejaModifie
+        let ecrit = enregistrer()
+        let rappel = fin
+        fin = nil
+        dismiss(animated: true) { rappel?(avant || ecrit) }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 import LocalAuthentication
 import Security
@@ -13,7 +14,8 @@ public class SecuritePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "authentifier", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lire", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ecrire", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "supprimer", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "supprimer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "quitter", returnType: CAPPluginReturnPromise)
     ]
     private let service = "com.tomparet.jarvis.cles"
 
@@ -43,8 +45,20 @@ public class SecuritePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: raison) { ok, e in
             DispatchQueue.main.async {
-                if ok { call.resolve(["ok": true]) } else { call.reject(e?.localizedDescription ?? "Refusé", "REFUSE") }
+                if ok { call.resolve(["ok": true]); return }
+                // l'appli est passée en arrière-plan pendant la demande : ce n'est pas un refus
+                let code = (e as? LAError)?.code
+                if code == .systemCancel || code == .appCancel { call.reject("Interrompu", "INTERROMPU"); return }
+                call.reject(e?.localizedDescription ?? "Refusé", "REFUSE")
             }
+        }
+    }
+
+    /// renvoie à l'écran d'accueil de l'iPhone (comme le bouton principal) : Jarvis reste verrouillé derrière
+    @objc func quitter(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve()
+            UIControl().sendAction(#selector(URLSessionTask.suspend), to: UIApplication.shared, for: nil)
         }
     }
 

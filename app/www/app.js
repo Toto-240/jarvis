@@ -101,7 +101,11 @@ const Verrou = {
     if (this.occupe) return;
     this.occupe = true;
     try { await Securite.authentifier({raison: 'Déverrouiller Jarvis'}); this.cacher(); }
-    catch (e) { $('#verrou-msg').textContent = 'Jarvis est toujours verrouillé. Touche le bouton pour réessayer.'; }
+    catch (e) {
+      $('#verrou-msg').textContent = 'Jarvis est toujours verrouillé. Touche le bouton pour réessayer.';
+      // Face ID non reconnu ou code annulé : on ferme Jarvis (retour à l'écran d'accueil). Pas si l'iPhone n'a ni Face ID ni code.
+      if (e && e.code === 'REFUSE' && Securite.quitter) { this.occupe = false; try { await Securite.quitter(); } catch (_) {} return; }
+    }
     this.occupe = false;
   },
 };
