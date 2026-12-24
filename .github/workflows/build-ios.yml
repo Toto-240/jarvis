@@ -74,6 +74,15 @@ jobs:
           plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$PL"
           plutil -lint "$PL"
 
+      - name: Extension « Transfert Express » (menu Partager)
+        run: |
+          set -e
+          mkdir -p ios/App/Partage
+          cp ios-partage/ShareViewController.swift ios-partage/Info.plist ios/App/Partage/
+          cd ios/App
+          ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document
+          ruby ../../ios-partage/ajouter_partage.rb
+
       - name: Compiler (sans signature)
         run: |
           set -o pipefail
@@ -94,6 +103,7 @@ jobs:
           test -n "$APP"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
+          ls "Payload/App.app/PlugIns" && test -d "Payload/App.app/PlugIns/Partage.appex"
           zip -qry Jarvis.ipa Payload
           ls -lh Jarvis.ipa
 
