@@ -28,7 +28,8 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
         CAPPluginMethod(name: "lecteur", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vraiPdf", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lignesTexte", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "htmlEnPdf", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "htmlEnPdf", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pdfMemePage", returnType: CAPPluginReturnPromise)
     ]
 
     private var appelScan: CAPPluginCall?
@@ -385,6 +386,255 @@ public class DocumentsPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewC
                 }
             }
             call.resolve(["pages": pages])
+        }
+    }
+
+    // MARK: - « PDF en vrai » avec la même mise en page : vrai texte placé comme sur la feuille, photos remises à leur place
+    private struct LigneMP { var t: String; var x: CGFloat; var y: CGFloat; var w: CGFloat; var h: CGFloat; var c: Float }
+
+    private func lettresMP(_ s: String) -> Int { s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count }
+
+    private func lignesMP(_ cg: CGImage) -> [LigneMP] {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = true
+        req.recognitionLanguages = ["fr-FR", "en-US"]
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+        return (req.results ?? []).compactMap { o in
+            guard let c = o.topCandidates(1).first else { return nil }
+            let r = o.boundingBox
+            return LigneMP(t: c.string.trimmingCharacters(in: .whitespaces), x: r.minX, y: 1 - r.maxY, w: r.width, h: r.height, c: c.confidence)
+        }
+    }
+
+    /// image en pixels RGBA (rangée du haut en premier), réduite à `largeur`
+    private func pixelsMP(_ cg: CGImage, largeur: Int) -> (d: [UInt8], w: Int, h: Int) {
+        let w = largeur, h = max(1, Int(CGFloat(cg.height) * CGFloat(w) / CGFloat(cg.width)))
+        var d = [UInt8](repeating: 255, count: w * h * 4)
+        d.withUnsafeMutableBytes { p in
+            if let ctx = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                ctx.interpolationQuality = .medium
+                ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            }
+        }
+        return (d, w, h)
+    }
+
+    /// repère les photos de la page : grandes zones encrées sans texte (grille de 100 cases de large)
+    private func photosMP(_ px: (d: [UInt8], w: Int, h: Int), _ lignes: [LigneMP]) -> [CGRect] {
+        let GW = 100, cp = max(1, px.w / GW), GH = max(1, px.h / cp)
+        var lum = [Float](repeating: 1, count: px.w * px.h)
+        for i in 0..<(px.w * px.h) {
+            lum[i] = (0.299 * Float(px.d[i * 4]) + 0.587 * Float(px.d[i * 4 + 1]) + 0.114 * Float(px.d[i * 4 + 2])) / 255
+        }
+        var ech = stride(from: 0, to: lum.count, by: 7).map { lum[$0] }
+        ech.sort()
+        let blanc = max(ech.isEmpty ? 1 : ech[Int(Double(ech.count - 1) * 0.9)], 0.3)
+        var encre = [Bool](repeating: false, count: GW * GH)
+        for gy in 0..<GH { for gx in 0..<GW {
+            var s: Float = 0, n: Float = 0
+            for yy in (gy * cp)..<min(px.h, gy * cp + cp) { for xx in (gx * cp)..<min(px.w, gx * cp + cp) { s += lum[yy * px.w + xx]; n += 1 } }
+            encre[gy * GW + gx] = n > 0 && min(1, s / n / blanc) < 0.9
+        } }
+        let sures = lignes.filter { lettresMP($0.t) >= 4 && $0.c >= 0.3 }
+        guard !sures.isEmpty else { return [] }
+        var texte = [Bool](repeating: false, count: GW * GH)
+        for l in sures {
+            let m = l.h * 0.35
+            let x0 = max(0, Int((l.x - m) * CGFloat(GW))), x1 = min(GW, Int(ceil((l.x + l.w + m) * CGFloat(GW))))
+            let y0 = max(0, Int((l.y - m) * CGFloat(GH))), y1 = min(GH, Int(ceil((l.y + l.h + m) * CGFloat(GH))))
+            if x0 < x1 && y0 < y1 { for y in y0..<y1 { for x in x0..<x1 { texte[y * GW + x] = true } } }
+        }
+        let cx0 = Int((sures.map { $0.x }.min() ?? 0) * CGFloat(GW)), cx1 = Int(ceil((sures.map { $0.x + $0.w }.max() ?? 1) * CGFloat(GW)))
+        let cy0 = Int((sures.map { $0.y }.min() ?? 0) * CGFloat(GH)), cy1 = Int(ceil((sures.map { $0.y + $0.h }.max() ?? 1) * CGFloat(GH)))
+        func dil(_ a: [Bool], _ n: Int) -> [Bool] {
+            var b = [Bool](repeating: false, count: a.count)
+            for y in 0..<GH { for x in 0..<GW where a[y * GW + x] {
+                for yy in max(0, y - n)...min(GH - 1, y + n) { for xx in max(0, x - n)...min(GW - 1, x + n) { b[yy * GW + xx] = true } }
+            } }
+            return b
+        }
+        func ero(_ a: [Bool], _ n: Int) -> [Bool] { dil(a.map { !$0 }, n).map { !$0 } }
+        var pic = [Bool](repeating: false, count: GW * GH)
+        for y in max(0, cy0)..<min(GH, max(cy0 + 1, cy1)) { for x in max(0, cx0)..<min(GW, max(cx0 + 1, cx1)) {
+            let i = y * GW + x; pic[i] = !texte[i] && encre[i]
+        } }
+        var ferme = ero(dil(pic, 2), 2)
+        for i in 0..<ferme.count where texte[i] { ferme[i] = false }
+        let pic2 = dil(ero(ferme, 2), 2)
+        let pink = (0..<(GW * GH)).map { encre[$0] && !texte[$0] }
+        func part(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int) -> Float {
+            guard x1 > x0 && y1 > y0 else { return 0 }
+            var n = 0
+            for y in y0..<y1 { for x in x0..<x1 where pink[y * GW + x] { n += 1 } }
+            return Float(n) / Float((x1 - x0) * (y1 - y0))
+        }
+        func couper(_ a0: Int, _ b0: Int, _ a1: Int, _ b1: Int, _ prof: Int) -> [(Int, Int, Int, Int)] {
+            var x0 = a0, y0 = b0, x1 = a1, y1 = b1
+            while x1 > x0 && part(x0, y0, x0 + 1, y1) < 0.15 { x0 += 1 }
+            while x1 > x0 && part(x1 - 1, y0, x1, y1) < 0.15 { x1 -= 1 }
+            while y1 > y0 && part(x0, y0, x1, y0 + 1) < 0.15 { y0 += 1 }
+            while y1 > y0 && part(x0, y1 - 1, x1, y1) < 0.15 { y1 -= 1 }
+            if x1 - x0 < 5 || y1 - y0 < 5 { return [] }
+            if prof < 6 {
+                for x in (x0 + 1)..<(x1 - 1) where part(x, y0, x + 1, y1) < 0.08 { return couper(x0, y0, x, y1, prof + 1) + couper(x + 1, y0, x1, y1, prof + 1) }
+                for y in (y0 + 1)..<(y1 - 1) where part(x0, y, x1, y + 1) < 0.08 { return couper(x0, y0, x1, y, prof + 1) + couper(x0, y + 1, x1, y1, prof + 1) }
+            }
+            if part(x0, y0, x1, y1) < 0.3 || (x1 - x0) * (y1 - y0) < 30 { return [] }
+            return [(x0, y0, x1, y1)]
+        }
+        var vu = [Bool](repeating: false, count: GW * GH)
+        var res: [CGRect] = []
+        for y in 0..<GH { for x in 0..<GW where pic2[y * GW + x] && !vu[y * GW + x] {
+            var pile = [(y, x)]; vu[y * GW + x] = true
+            var n = 0, mx = x, Mx = x, my = y, My = y
+            while let pt = pile.popLast() {
+                let (cy, cx) = pt
+                n += 1; mx = min(mx, cx); Mx = max(Mx, cx); my = min(my, cy); My = max(My, cy)
+                for (ny, nx) in [(cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)] where ny >= 0 && ny < GH && nx >= 0 && nx < GW {
+                    let k = ny * GW + nx
+                    if pic2[k] && !vu[k] { vu[k] = true; pile.append((ny, nx)) }
+                }
+            }
+            let surf = (Mx - mx + 1) * (My - my + 1)
+            var enc = 0
+            for yy in my...My { for xx in mx...Mx where encre[yy * GW + xx] { enc += 1 } }
+            if n >= 40 && Float(n) / Float(surf) > 0.5 && Float(enc) / Float(surf) >= 0.3 {
+                for r in couper(mx, my, Mx + 1, My + 1, 0) {
+                    res.append(CGRect(x: CGFloat(r.0) / CGFloat(GW), y: CGFloat(r.1) / CGFloat(GH),
+                                      width: CGFloat(r.2 - r.0) / CGFloat(GW), height: CGFloat(r.3 - r.1) / CGFloat(GH)))
+                }
+            }
+        } }
+        return res
+    }
+
+    /// couleur du texte d'une ligne : ses pixels les plus foncés (noir si ce n'est pas vraiment coloré)
+    private func couleurMP(_ px: (d: [UInt8], w: Int, h: Int), _ l: LigneMP) -> CGColor {
+        let x0 = max(0, Int(l.x * CGFloat(px.w))), x1 = min(px.w, Int(ceil((l.x + l.w) * CGFloat(px.w))))
+        let y0 = max(0, Int(l.y * CGFloat(px.h))), y1 = min(px.h, Int(ceil((l.y + l.h) * CGFloat(px.h))))
+        var v: [(Float, Float, Float, Float)] = []
+        if x0 < x1 && y0 < y1 { for y in y0..<y1 { for x in x0..<x1 {
+            let i = (y * px.w + x) * 4
+            let r = Float(px.d[i]) / 255, g = Float(px.d[i + 1]) / 255, b = Float(px.d[i + 2]) / 255
+            v.append((0.299 * r + 0.587 * g + 0.114 * b, r, g, b))
+        } } }
+        let noir = UIColor(white: 0.07, alpha: 1).cgColor
+        guard v.count > 4 else { return noir }
+        v.sort { $0.0 < $1.0 }
+        let sel = v.prefix(max(1, v.count * 15 / 100))
+        var r = sel.reduce(Float(0)) { $0 + $1.1 } / Float(sel.count)
+        var g = sel.reduce(Float(0)) { $0 + $1.2 } / Float(sel.count)
+        var b = sel.reduce(Float(0)) { $0 + $1.3 } / Float(sel.count)
+        if max(r, g, b) - min(r, g, b) < 0.15 { return noir }
+        let m = (r + g + b) / 3
+        if m > 0.5 { r *= 0.5 / m; g *= 0.5 / m; b *= 0.5 / m }
+        return UIColor(red: CGFloat(r), green: CGFloat(g), blue: CGFloat(b), alpha: 1).cgColor
+    }
+
+    @objc func pdfMemePage(_ call: CAPPluginCall) {
+        guard let source = url(call.getString("source")), let sortie = url(call.getString("sortie")) else { call.reject("Paramètres manquants"); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var images: [UIImage] = []
+            if source.pathExtension.lowercased() == "pdf" {
+                guard let d = PDFDocument(url: source) else { call.reject("PDF illisible"); return }
+                for i in 0..<min(d.pageCount, 30) {
+                    guard let pg = d.page(at: i) else { continue }
+                    let b = pg.bounds(for: .mediaBox)
+                    let e = min(3200 / max(b.width, b.height), 5)
+                    images.append(pg.thumbnail(of: CGSize(width: b.width * e, height: b.height * e), for: .mediaBox))
+                }
+            } else if let img = UIImage(contentsOfFile: source.path) { images = [img] }
+            guard !images.isEmpty else { call.reject("Image illisible"); return }
+            var titre = "", hTitre: CGFloat = 0, nbPhotos = 0, nbLignes = 0
+            let format = UIGraphicsPDFRendererFormat()
+            let a4 = CGSize(width: 595.28, height: 841.89)
+            let rendu = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: a4), format: format)
+            do {
+                try FileManager.default.createDirectory(at: sortie.deletingLastPathComponent(), withIntermediateDirectories: true)
+                let data = rendu.pdfData { ctx in
+                    for brute in images {
+                        autoreleasepool {
+                            let img = self.nettoyer(self.redresser(brute).0)
+                            guard let cg = img.cgImage else { return }
+                            let lignes = self.lignesMP(cg)
+                            let px = self.pixelsMP(cg, largeur: 1200)
+                            let photos = self.photosMP(px, lignes)
+                            nbPhotos += photos.count
+                            let paysage = img.size.width > img.size.height * 1.1
+                            let page = paysage ? CGRect(x: 0, y: 0, width: a4.height, height: a4.width) : CGRect(origin: .zero, size: a4)
+                            ctx.beginPage(withBounds: page, pageInfo: [:])
+                            UIColor.white.setFill(); UIRectFill(page)
+                            let marge: CGFloat = 14, dispo = page.insetBy(dx: marge, dy: marge)
+                            let e = min(dispo.width / CGFloat(cg.width), dispo.height / CGFloat(cg.height))
+                            let cadre = CGRect(x: dispo.midX - CGFloat(cg.width) * e / 2, y: dispo.midY - CGFloat(cg.height) * e / 2,
+                                               width: CGFloat(cg.width) * e, height: CGFloat(cg.height) * e)
+                            // les photos, découpées dans la page et remises au même endroit
+                            for r in photos {
+                                let pr = CGRect(x: r.minX * CGFloat(cg.width), y: r.minY * CGFloat(cg.height),
+                                                width: r.width * CGFloat(cg.width), height: r.height * CGFloat(cg.height)).integral
+                                guard let morceau = cg.cropping(to: pr) else { continue }
+                                let ui = self.redimensionner(UIImage(cgImage: morceau), maxPx: 1400)
+                                let jpeg = ui.jpegData(compressionQuality: 0.7) ?? Data()
+                                (UIImage(data: jpeg) ?? ui).draw(in: CGRect(x: cadre.minX + r.minX * cadre.width, y: cadre.minY + r.minY * cadre.height,
+                                                                           width: r.width * cadre.width, height: r.height * cadre.height))
+                            }
+                            // le vrai texte, à la même place et à la même taille
+                            let dedans: (LigneMP) -> Bool = { l in photos.contains { $0.contains(CGPoint(x: l.x + l.w / 2, y: l.y + l.h / 2)) } }
+                            let gardees = lignes.filter { self.lettresMP($0.t) >= 2 && $0.c >= 0.3 && !dedans($0) }
+                            let hs = gardees.filter { self.lettresMP($0.t) >= 4 }.map { $0.h }.sorted()
+                            let med = hs.isEmpty ? 0.01 : hs[hs.count / 2]
+                            let c = ctx.cgContext
+                            c.saveGState()
+                            c.translateBy(x: 0, y: page.height)
+                            c.scaleBy(x: 1, y: -1)
+                            c.setTextDrawingMode(.fill)
+                            for l in gardees {
+                                let gros = l.h > med * 1.5
+                                if gros && self.lettresMP(l.t) >= 6 && l.h > hTitre { hTitre = l.h; titre = l.t }
+                                let bh = l.h * cadre.height
+                                var taille = max(bh * 0.82, 3)
+                                let nomPolice = gros ? "Helvetica-Bold" : "TimesNewRomanPSMT"
+                                let attrs: (CGFloat) -> NSAttributedString = { t in
+                                    NSAttributedString(string: l.t, attributes: [
+                                        .font: CTFontCreateWithName(nomPolice as CFString, t, nil),
+                                        NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true])
+                                }
+                                var ligne = CTLineCreateWithAttributedString(attrs(taille))
+                                var larg = CGFloat(CTLineGetTypographicBounds(ligne, nil, nil, nil))
+                                let boiteL = l.w * cadre.width
+                                var sx = larg > 0 ? boiteL / larg : 1
+                                if sx < 0.6 {
+                                    taille *= sx / 0.6
+                                    ligne = CTLineCreateWithAttributedString(attrs(taille))
+                                    larg = CGFloat(CTLineGetTypographicBounds(ligne, nil, nil, nil))
+                                    sx = larg > 0 ? boiteL / larg : 1
+                                }
+                                sx = min(max(sx, 0.6), 1.4)
+                                c.setFillColor(self.couleurMP(px, l))
+                                c.textMatrix = CGAffineTransform(scaleX: sx, y: 1)
+                                c.textPosition = CGPoint(x: cadre.minX + l.x * cadre.width,
+                                                         y: page.height - (cadre.minY + (l.y + l.h) * cadre.height) + bh * 0.2)
+                                CTLineDraw(ligne, c)
+                                nbLignes += 1
+                            }
+                            c.restoreGState()
+                        }
+                    }
+                }
+                // titre du document dans les propriétés du PDF
+                var final = data
+                if !titre.isEmpty, let doc = PDFDocument(data: data) {
+                    doc.documentAttributes = [PDFDocumentAttribute.titleAttribute: titre, PDFDocumentAttribute.creatorAttribute: "Jarvis"]
+                    if let d2 = doc.dataRepresentation() { final = d2 }
+                }
+                try final.write(to: sortie, options: .atomic)
+                call.resolve(["chemin": sortie.absoluteString, "octets": final.count, "pages": images.count,
+                              "photos": nbPhotos, "lignes": nbLignes, "titre": titre])
+            } catch {
+                call.reject("Écriture du PDF impossible : \(error.localizedDescription)")
+            }
         }
     }
 

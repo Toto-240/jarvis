@@ -284,7 +284,7 @@ async function dFeuilleDoc(id) {
     <p class="note" style="margin:0 0 10px">${esc(doc.type.toUpperCase())} · ${dTaille(doc.octets || 0)}${doc.pages ? ' · ' + doc.pages + ' page' + (doc.pages > 1 ? 's' : '') : ''} · 📁 ${esc(doc.dossier)}</p>
     <button class="btn plein" id="dd-ouvrir">${pdf ? '📖 Lire · surligner · annoter · signer' : 'Ouvrir'}</button>
     <div class="d-liste-act">
-      ${pdf || image ? '<button data-a="vrai" class="d-vrai">📄 PDF en vrai <small>texte retapé et remis en page, fichier léger</small></button>' : ''}
+      ${pdf || image ? '<button data-a="vrai" class="d-vrai">📄 PDF en vrai <small>vrai texte, même mise en page ou texte simple</small></button>' : ''}
       ${pdf ? '<button data-a="compresser">🗜 Compresser</button><button data-a="docx">📝 En Word</button><button data-a="txt">🔤 En texte</button>' : ''}
       ${image ? '<button data-a="img-pdf">📄 En PDF</button><button data-a="img-docx">📝 En Word</button><button data-a="img-txt">🔤 En texte</button>' : ''}
       <button data-a="partager">📤 Partager / envoyer</button>
@@ -366,6 +366,38 @@ async function dAction(a, doc, index, bouton) {
       return dEnregistrerTexte(a === 'img-txt' ? 'txt' : 'docx', doc, t, index);
     }
     if (a === 'vrai') {
+      rFeuille(`<div class="r-ftete"><b>📄 PDF en vrai</b><button class="btn sec petit" onclick="rFermer()">Annuler</button></div>
+        <div class="d-liste-act">
+          <button data-v="vrai-page" class="d-vrai">📰 Même mise en page <small>le vrai texte à la même place, photos gardées</small></button>
+          <button data-v="vrai-texte" class="d-vrai">📝 Texte simple <small>texte remis à la suite, très léger, facile à lire</small></button>
+        </div>`);
+      document.querySelectorAll('[data-v^="vrai-"]').forEach(b => b.onclick = () => dAction(b.dataset.v, doc, index, b));
+      return;
+    }
+    if (a === 'vrai-page') {
+      occupe('📰 Lecture et mise en page…');
+      const vers0 = await dCheminLibre(doc.dossier, doc.nom + ' (vrai PDF)', 'pdf');
+      const r = await D.pdfMemePage({source: uri, sortie: await dUri(vers0)});
+      if (!r.lignes) {
+        try { await Filesystem.deleteFile({path: vers0, directory: 'DOCUMENTS'}); } catch (e) {}
+        toast('Aucun texte reconnu sur cette page', true); rFermer(); return;
+      }
+      let vers = vers0;
+      const titre = r.titre ? dPropre(r.titre.replace(/[.:;,]+$/, '')) : '';
+      if (titre.length >= 6) {
+        const joli = await dCheminLibre(doc.dossier, titre, 'pdf');
+        try { await Filesystem.rename({from: vers0, to: joli, directory: 'DOCUMENTS', toDirectory: 'DOCUMENTS'}); vers = joli; } catch (e) {}
+      }
+      let texte = '';
+      try { texte = ((await D.texteDuPdf({chemin: await dUri(vers)})).texte || '').slice(0, 4000); } catch (e) {}
+      const nouveau = {id: 'd' + Date.now().toString(36), nom: vers.split('/').pop().replace(/\.pdf$/, ''), dossier: doc.dossier, chemin: vers,
+        type: 'pdf', octets: r.octets, pages: r.pages, date: Date.now(), texte, source: 'vrai'};
+      index.push(nouveau); await dSauverIndex(index); rFermer(); vueDocs();
+      toast(`Vrai PDF créé ✓ ${dTaille(r.octets)} · ${r.photos} photo${r.photos > 1 ? 's' : ''} gardée${r.photos > 1 ? 's' : ''} · relis-le`);
+      if (D.lecteur) { try { await D.lecteur({chemin: await dUri(vers), titre: nouveau.nom}); } catch (e) {} }
+      return;
+    }
+    if (a === 'vrai-texte') {
       occupe('📄 Lecture de la page…');
       const lu = await D.lignesTexte({source: uri});
       const mp = dMiseEnPage(lu.pages || []);
