@@ -875,3 +875,21 @@ body.accueil.mode-perso::before{background:
 .nt-l{flex-wrap:nowrap!important;align-items:center}.nt-l>span{flex:1;min-width:0}
 .d-liste-act .d-vrai{display:flex;flex-direction:column;align-items:flex-start;gap:2px;color:#65a30d;font-weight:700}
 .d-liste-act .d-vrai small{font-weight:500;font-size:12.5px;color:var(--doux)}
+
+/* Documents : sélection de plusieurs documents */
+.d-seltete{display:flex;justify-content:flex-end;gap:14px;margin:-4px 0 8px}
+.d-seltete button{border:0;background:none;color:var(--accent,#0a84ff);font:inherit;font-size:15px;font-weight:500;padding:4px 0;cursor:pointer}
+.d-seltete button.fort{font-weight:700}
+.d-doc{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.d-coche{display:none}
+.d-enselection .d-coche{display:flex;position:absolute;top:8px;right:8px;z-index:2;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);box-shadow:0 1px 4px rgba(0,0,0,.3);align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:800}
+.d-enselection .d-doc.choisi .d-coche{background:var(--accent,#0a84ff)}
+.d-enselection .d-doc.choisi .d-coche::after{content:'✓'}
+.d-enselection .d-doc.choisi .d-mini{outline:3px solid var(--accent,#0a84ff);outline-offset:-1px}
+.d-enselection .d-doc:not(.choisi) .d-mini{opacity:.8}
+.d-selbarre{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:18px;background:var(--carte);box-shadow:0 6px 24px rgba(0,0,0,.22);border:1px solid var(--sep)}
+.d-selbarre span{flex:1;font-size:13px;color:var(--doux);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-selbarre button{border:0;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:600;background:var(--accent,#0a84ff);color:#fff;cursor:pointer;white-space:nowrap}
+.d-selbarre button.rouge{background:#ff3b30}
+.d-selbarre button:disabled{opacity:.35}
+.d-enselection{padding-bottom:70px}

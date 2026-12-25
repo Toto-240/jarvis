@@ -9,7 +9,7 @@ const D_DOSSIERS = ['Cours', 'Alternance', 'Administratif', 'Divers'];
 const D_COMPRESSION = {leger: ['Léger', 0.85, 2400], moyen: ['Moyen', 0.65, 1700], fort: ['Fort', 0.45, 1200]};
 const D_FORMATS = {pdf: '📄 PDF', docx: '📝 Word', txt: '🔤 Texte', jpg: '🖼 Image'};
 const D_ICONES = {pdf: '📄', docx: '📝', doc: '📝', txt: '🔤', jpg: '🖼', jpeg: '🖼', png: '🖼', heic: '🖼', xlsx: '📊', pptx: '📽', autre: '📎'};
-let D_DOSSIER = 'tous', D_RECH = '', D_MINI = null;
+let D_DOSSIER = 'tous', D_RECH = '', D_MINI = null, D_SEL = null;   // D_SEL : Set des documents choisis en mode sélection
 const Docs = () => plugin('Documents');
 
 const dExt = nom => (String(nom).split('.').pop() || '').toLowerCase();
@@ -123,12 +123,16 @@ async function vueDocs() {
     <input type="search" id="d-rech" class="d-rech" placeholder="🔍 Rechercher (nom ou texte du document)" value="${esc(D_RECH)}">
     <div class="d-dossiers">${['tous', ...dossiers].map(d => `<button class="d-dos${d === D_DOSSIER ? ' on' : ''}" data-d="${esc(d)}">${d === 'tous' ? 'Tous' : '📁 ' + esc(d)}
       <small>${d === 'tous' ? index.length : index.filter(x => x.dossier === d).length}</small></button>`).join('')}<button class="d-dos" id="d-newdos">＋</button></div>
-    ${liste.length ? `<div class="d-grille">${liste.map(d => `<button class="d-doc" data-id="${esc(d.id)}">
+    ${liste.length ? `<div class="d-seltete">${D_SEL ? `<button id="d-seltout">${liste.every(d => D_SEL.has(d.id)) ? 'Tout désélectionner' : 'Tout sélectionner'}</button><button id="d-selfin" class="fort">OK</button>`
+        : `<button id="d-selon">Sélectionner</button>`}</div>
+      <div class="d-grille${D_SEL ? ' d-enselection' : ''}">${liste.map(d => `<button class="d-doc${D_SEL && D_SEL.has(d.id) ? ' choisi' : ''}" data-id="${esc(d.id)}">
+        <span class="d-coche"></span>
         <span class="d-mini" data-mini="${esc(d.id)}"><i>${D_ICONES[d.type] || D_ICONES.autre}</i></span>
         <b>${esc(d.nom)}</b><small>${esc(d.type.toUpperCase())} · ${dTaille(d.octets || 0)}${d.pages ? ' · ' + d.pages + ' p.' : ''}</small>
         <small>${esc(new Date(d.date).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}))} · ${esc(d.dossier)}</small></button>`).join('')}</div>`
       : `<div class="carte vide">${index.length ? 'Aucun document ici.' : 'Aucun document pour l\'instant.<br>Scanne une feuille, transforme une photo ou importe un PDF.'}</div>`}
-    <p class="source">${index.length} document${index.length > 1 ? 's' : ''} · ${dTaille(total)} · dans Fichiers › Jarvis › ${D_RACINE}</p>`;
+    <p class="source">${index.length} document${index.length > 1 ? 's' : ''} · ${dTaille(total)} · dans Fichiers › Jarvis › ${D_RACINE}</p>
+    ${D_SEL ? `<div class="d-selbarre"><span id="d-selnb"></span><button id="d-selpart">⬆️ Partager</button><button id="d-selsupp" class="rouge">🗑 Supprimer</button></div>` : ''}`;
   $('#d-scan').onclick = dScanner;
   $('#d-photo').onclick = () => $('#d-in-photo').click();
   $('#d-import').onclick = () => $('#d-in-import').click();
@@ -143,7 +147,55 @@ async function vueDocs() {
     try { await Filesystem.mkdir({path: `${D_RACINE}/${nom}`, directory: 'DOCUMENTS', recursive: true}); } catch (e) {}
     l.push(nom); await Stock.ecrire('docs_dossiers', l); D_DOSSIER = nom; vueDocs();
   };
-  zone.querySelectorAll('.d-doc').forEach(b => b.onclick = () => dFeuilleDoc(b.dataset.id));
+  // sélection de plusieurs documents (bouton « Sélectionner » ou appui long sur un document)
+  const majSel = () => {
+    zone.querySelectorAll('.d-doc').forEach(b => b.classList.toggle('choisi', !!D_SEL && D_SEL.has(b.dataset.id)));
+    const n = D_SEL ? D_SEL.size : 0, nb = $('#d-selnb');
+    if (nb) nb.textContent = n ? `${n} choisi${n > 1 ? 's' : ''} · ${dTaille(index.filter(d => D_SEL.has(d.id)).reduce((s, d) => s + (d.octets || 0), 0))}` : 'Touche les documents';
+    ['#d-selpart', '#d-selsupp'].forEach(id => { const b = $(id); if (b) b.disabled = !n; });
+    const t = $('#d-seltout'); if (t) t.textContent = liste.every(d => D_SEL.has(d.id)) ? 'Tout désélectionner' : 'Tout sélectionner';
+  };
+  if ($('#d-selon')) $('#d-selon').onclick = () => { D_SEL = new Set(); vueDocs(); };
+  if ($('#d-selfin')) $('#d-selfin').onclick = () => { D_SEL = null; vueDocs(); };
+  if ($('#d-seltout')) $('#d-seltout').onclick = () => {
+    if (liste.every(d => D_SEL.has(d.id))) liste.forEach(d => D_SEL.delete(d.id)); else liste.forEach(d => D_SEL.add(d.id));
+    majSel();
+  };
+  zone.querySelectorAll('.d-doc').forEach(b => {
+    let appui = null, long = false;
+    b.addEventListener('touchstart', () => { long = false; appui = setTimeout(() => {
+      long = true; if (!D_SEL) { D_SEL = new Set([b.dataset.id]); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} vueDocs(); }
+    }, 480); }, {passive: true});
+    ['touchend', 'touchmove', 'touchcancel'].forEach(ev => b.addEventListener(ev, () => clearTimeout(appui), {passive: true}));
+    b.oncontextmenu = e => e.preventDefault();
+    b.onclick = () => {
+      if (long) { long = false; return; }
+      if (D_SEL) { D_SEL.has(b.dataset.id) ? D_SEL.delete(b.dataset.id) : D_SEL.add(b.dataset.id); majSel(); }
+      else dFeuilleDoc(b.dataset.id);
+    };
+  });
+  if (D_SEL) {
+    majSel();
+    $('#d-selpart').onclick = async () => {
+      const choisis = index.filter(d => D_SEL.has(d.id));
+      if (!choisis.length) return;
+      try {
+        const files = [];
+        for (const d of choisis) files.push(await dUri(d.chemin));
+        await Share.share(files.length === 1 ? {url: files[0], title: choisis[0].nom} : {files, title: `${files.length} documents`});
+      } catch (e) { if (!/cancel|annul/i.test(String(e && e.message || e))) toast('Partage impossible : ' + (e.message || e), true); }
+    };
+    $('#d-selsupp').onclick = async () => {
+      const choisis = index.filter(d => D_SEL.has(d.id));
+      if (!choisis.length) return;
+      if (!confirm(choisis.length === 1 ? `Supprimer « ${choisis[0].nom} » ? Il sera effacé de l'iPhone.`
+        : `Supprimer ces ${choisis.length} documents ? Ils seront effacés de l'iPhone.`)) return;
+      for (const d of choisis) { try { await Filesystem.deleteFile({path: d.chemin, directory: 'DOCUMENTS'}); } catch (e) {} }
+      await dSauverIndex(index.filter(d => !D_SEL.has(d.id)));
+      toast(choisis.length === 1 ? 'Supprimé' : `${choisis.length} documents supprimés`);
+      D_SEL = null; vueDocs();
+    };
+  }
   for (const d of liste.slice(0, 60)) {
     dMiniature(d).then(src => { const el = document.querySelector(`[data-mini="${CSS.escape(d.id)}"]`); if (src && el) el.innerHTML = `<img src="${src}" alt="">`; });
   }
@@ -537,3 +589,4 @@ p.petit{font-size:9pt;color:#555;font-style:italic;text-align:left}
 </style></head><body>${corps}</body></html>`;
   return {html, titre, nb: blocsDoc.length};
 }
+window.addEventListener('hashchange', () => { if (location.hash !== '#docs') D_SEL = null; });
