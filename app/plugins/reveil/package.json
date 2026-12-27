@@ -1,0 +1,10 @@
+{
+  "name": "jarvis-reveil",
+  "version": "1.0.0",
+  "description": "Jarvis : vrais réveils (AlarmKit, iOS 26+) programmés d'après l'emploi du temps de Mon ECAM",
+  "private": true,
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=7.0.0" }
+}

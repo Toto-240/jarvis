@@ -17,7 +17,8 @@
     "jarvis-securite": "file:plugins/securite",
     "jarvis-documents": "file:plugins/documents",
     "jarvis-reseau": "file:plugins/reseau",
-    "jarvis-dicta": "file:plugins/dicta"
+    "jarvis-dicta": "file:plugins/dicta",
+    "jarvis-reveil": "file:plugins/reveil"
   },
   "devDependencies": {
     "@capacitor/cli": "latest"
