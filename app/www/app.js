@@ -138,6 +138,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3M9 8l2 2 4-4"/>')},
   {id: 'reseau', nom: 'Réseau', desc: 'Les appareils de ton Wi-Fi', coul: '#2dd4bf',
    ico: SVG('<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>')},
+  {id: 'journal', nom: 'Ma journée', desc: 'Ce que tu as fait chaque jour, chaque mois', coul: '#a78bfa',
+   ico: SVG('<path d="M5 3.5h12a2 2 0 0 1 2 2v15H7a2 2 0 0 1-2-2z"/><path d="M5 18.5a2 2 0 0 1 2-2h12M9 8h6M9 11.5h4"/>')},
   {id: 'cartes', nom: 'Carte', desc: 'Les scores de vos parties de cartes', coul: '#ef4444',
    ico: SVG('<rect x="3" y="5" width="11" height="15" rx="2"/><path d="M10 5.5 17.6 3.6a2 2 0 0 1 2.4 1.5l2.8 11.3a2 2 0 0 1-1.5 2.4L14 20.6"/>')},
   {id: 'cultes', nom: 'Films cultes', desc: 'Les films les mieux notés à cocher', coul: '#f43f5e',
@@ -174,7 +176,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, reseau: vueReseau, revisions: vueRevisions};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, reseau: vueReseau, revisions: vueRevisions};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -183,7 +185,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
@@ -208,6 +210,7 @@ const ICONES = {
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
   revisions: ['#22c55e', '<path class="s" d="M4.2 4.6A1.8 1.8 0 0 1 6 2.8h13.2v15.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path class="p" d="M4.2 20.2A1.8 1.8 0 0 0 6 22h13.2v-3.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path fill="none" stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8.6 9.6l2.2 2.2 4.4-4.6"/>'],
   reseau: ['#2dd4bf', '<path fill="none" stroke="var(--k)" stroke-width="2.1" stroke-linecap="round" d="M2.6 9.2a14 14 0 0 1 18.8 0M5.6 12.6a9.4 9.4 0 0 1 12.8 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle class="p" cx="12" cy="19.4" r="1.7"/>'],
+  journal: ['#a78bfa', '<path class="s" d="M6.6 2.6h11.2a2 2 0 0 1 2 2v13.6H6.6z"/><path class="p" d="M4.2 4.8a2.2 2.2 0 0 1 2.2-2.2h1.4v16.6H6.4a2.2 2.2 0 0 0-2.2 2.2z"/><path class="p" d="M4.2 21.4a2.2 2.2 0 0 1 2.2-2.2h13.4v2.4H6.4z"/><path stroke="var(--k)" stroke-width="1.8" stroke-linecap="round" fill="none" d="M10.6 7.6h6M10.6 11h4.2"/>'],
   cartes: ['#ef4444', '<rect class="s" x="9.2" y="2.6" width="11.4" height="15.4" rx="2.2" transform="rotate(12 14.9 10.3)"/><rect class="p" x="3.4" y="5.6" width="11.4" height="15.8" rx="2.2"/><path fill="var(--k)" d="M9.1 10.2c-1.3-1.5-3.4-.4-2.9 1.3.4 1.4 2.9 3.1 2.9 3.1s2.5-1.7 2.9-3.1c.5-1.7-1.6-2.8-2.9-1.3z"/>'],
   cultes: ['#f43f5e', '<rect class="s" x="2.6" y="4" width="18.8" height="16" rx="3.2"/><path class="p" d="M12 7.4l1.5 3.05 3.35.5-2.42 2.36.57 3.33L12 15.07l-3 1.57.57-3.33-2.42-2.36 3.35-.5z"/>'],
   culture: ['#facc15', '<path class="p" d="M12 2.4a7 7 0 0 0-4.2 12.6c.7.5 1.1 1.3 1.1 2.1v.4h6.2v-.4c0-.8.4-1.6 1.1-2.1A7 7 0 0 0 12 2.4z"/><rect class="s" x="8.9" y="18.6" width="6.2" height="1.8" rx=".9"/><rect class="s" x="9.9" y="21" width="4.2" height="1.6" rx=".8"/><path stroke="var(--k)" stroke-width="1.7" stroke-linecap="round" fill="none" d="M9.3 9.6a2.9 2.9 0 0 1 2.7-2.5"/>'],
@@ -225,7 +228,7 @@ function iconeApp(id) {
 }
 
 // ---------- deux modes : École et Perso (chaque appli est dans l'un, l'autre ou les deux ; réglable)
-const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso', cartes: 'perso'};
+const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso', cartes: 'perso', journal: 'perso'};
 const modeActuel = async () => (await Stock.lire('jarvis_mode', 'ecole')) === 'perso' ? 'perso' : 'ecole';
 async function modesApps() { return Object.assign({}, MODES_DEFAUT, await Stock.lire('apps_modes', {})); }
 const dansMode = (modes, id, mode) => { const m = modes[id] || 'ecole'; return m === 'deux' || m === mode; };
@@ -1659,6 +1662,7 @@ const NOTIFS_IPHONE = [
   ['trajets', '🚌 Trajets', '« Pars dans 5 min »'],
   ['focus', '⏱ Focus', 'Fin de séance et de pause'],
   ['culture', '🧠 Culture G', 'Rappel du fait du jour (heure réglée dans Culture G)'],
+  ['journal', '📔 Ma journée', 'Rappel du soir pour noter ta journée (heure réglée dans Ma journée)'],
 ];
 const NOTIFS_ROBOTS = [
   ['alternance', '💼 Offres d\'alternance iziA', 'Les nouvelles offres (la demande de code iziA reste toujours active)'],
@@ -1676,7 +1680,10 @@ async function replanifierTout() {
   planifierNotifsCine(false); rPlanifier(false); nPlanifier(false); tPlanifier(false);
   try { const f = await fAvancer(); fPlanifier(f.e, f.c); } catch (e) {}
   const h = await Stock.lire('cg_rappel', null); cgPlanifier(h || null);
+  const hj = await Stock.lire('journal_rappel', null); joPlanifier(hj || null);
 }
+// toucher une notification qui a une route (ex. rappel de Ma journée) ouvre le bon écran
+try { if (LocalNotifications) LocalNotifications.addListener('localNotificationActionPerformed', a => { const r = a && a.notification && a.notification.extra && a.notification.extra.route; if (r) aller(r); }); } catch (e) {}
 
 // interrupteurs dans Réglages : iPhone (tout de suite) et robots (fichier notifs.json du dépôt jarvis-cine)
 function brancherNotifs() {
