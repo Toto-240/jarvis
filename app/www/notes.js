@@ -41,7 +41,7 @@ function nLigne(n, compacte) {
     <span class="n-txt">${n.important ? '<i class="n-imp">Important</i>' : ''}${esc(compacte && n.texte.length > 90 ? n.texte.slice(0, 90) + '…' : n.texte)}${n.rappel ? `<small class="${passe && !n.fait ? 'n-passe' : ''}">🔔 ${esc(nQuandRappel(n.rappel))}</small>` : ''}</span></div>`;
 }
 function nBrancher(zone, apres) {
-  zone.querySelectorAll('.n-ligne').forEach(l => {
+  zone.querySelectorAll('.n-ligne[data-n]').forEach(l => {
     l.querySelector('.n-ck').onclick = async e => {
       e.stopPropagation();
       const liste = await nLire(), n = liste.find(x => x.id === +l.dataset.n); if (!n) return;
@@ -55,25 +55,48 @@ function nBrancher(zone, apres) {
 async function widgetNotes() {
   const w = $('#w-notes'); if (!w) return;
   const liste = nTrier(await nLire()), afaire = liste.filter(n => !n.fait);
+  const e = await nEcam();
   w.innerHTML = `<div class="wn-tete"><b>📝 Notes</b><span>${afaire.length ? afaire.length + ' à faire' : ''}</span>
       <button class="wn-plus" aria-label="Nouvelle note">+</button></div>
+    <div class="wn-sec">Jarvis</div>
     ${afaire.length ? afaire.slice(0, NOTES_MAX_WIDGET).map(n => nLigne(n, true)).join('') : '<p class="wn-vide">Aucune note. Touche + pour en ajouter une.</p>'}
-    ${liste.length ? `<button class="wn-tout">Voir tout${liste.length > NOTES_MAX_WIDGET ? ` (${liste.length})` : ''} ›</button>` : ''}`;
+    <div class="wn-sec wn-sec-ecam">Mon ECAM${e.items.length ? ` · ${e.items.length}` : ''}</div>
+    <div class="wn-ecam">${nLignesEcam(e, 3)}</div>
+    <button class="wn-tout">Voir tout${liste.length + e.items.length > NOTES_MAX_WIDGET ? ` (${liste.length + e.items.length})` : ''} ›</button>`;
   w.querySelector('.wn-plus').onclick = () => nFeuille(null, widgetNotes);
   const tout = w.querySelector('.wn-tout'); if (tout) tout.onclick = () => aller('#notes');
+  w.querySelector('.wn-ecam').onclick = () => ouvrirEcam();
   nBrancher(w, widgetNotes);
+}
+
+// ---------- Mon ECAM dans les Notes (pense-bête et devoirs, envoyés par Mon ECAM ouvert dans Jarvis)
+async function nEcam() {
+  const W = WidgetNatif(); if (W) { try { const r = await W.lireEcam(); await Stock.ecrire('notes_ecam', {items: r.items || [], maj: r.maj || 0}); return {items: r.items || [], maj: r.maj || 0}; } catch (e) {} }
+  return await Stock.lire('notes_ecam', {items: [], maj: 0});
+}
+function nLignesEcam(e, max) {
+  if (!e.maj) return '<p class="wn-vide">Ouvre Mon ECAM une fois pour voir ici ton pense-bête et tes devoirs.</p>';
+  if (!e.items.length) return '<p class="wn-vide">Rien à rendre 🎉</p>';
+  return e.items.slice(0, max).map(i => `<div class="n-ligne n-ecam${i.retard ? ' retard' : ''}"><span class="n-ecam-i">${i.devoir ? '📝' : '📌'}</span>
+    <span class="n-txt">${esc(i.t)}${i.sous ? `<small>${esc(i.sous)}</small>` : ''}</span></div>`).join('')
+    + (e.items.length > max ? `<p class="wn-vide">… et ${e.items.length - max} autre${e.items.length - max > 1 ? 's' : ''}</p>` : '');
 }
 
 // ---------- page Notes
 async function vueNotes() {
   const zone = $('#vue'), liste = nTrier(await nLire());
   const afaire = liste.filter(n => !n.fait), faites = liste.filter(n => n.fait);
+  const e = await nEcam();
   zone.innerHTML = `<button class="btn plein" id="n-new">+ Nouvelle note</button>
-    <h2>À faire${afaire.length ? ' · ' + afaire.length : ''}</h2>
+    <h2>Jarvis · à faire${afaire.length ? ' · ' + afaire.length : ''}</h2>
     <div class="carte n-liste">${afaire.map(n => nLigne(n)).join('') || '<p class="note">Rien à faire 👍</p>'}</div>
     ${faites.length ? `<h2>Faites · ${faites.length}</h2><div class="carte n-liste">${faites.map(n => nLigne(n)).join('')}</div>
-      <button class="lien" id="n-vider">Supprimer les notes faites</button>` : ''}`;
+      <button class="lien" id="n-vider">Supprimer les notes faites</button>` : ''}
+    <h2>Mon ECAM${e.items.length ? ' · ' + e.items.length : ''}</h2>
+    <div class="carte n-liste n-liste-ecam" id="n-ecam">${nLignesEcam(e, 40)}</div>
+    <p class="note">Pense-bête et devoirs à rendre de Mon ECAM. Touche pour ouvrir Mon ECAM et les cocher.</p>`;
   $('#n-new').onclick = () => nFeuille(null, vueNotes);
+  $('#n-ecam').onclick = () => ouvrirEcam();
   if ($('#n-vider')) $('#n-vider').onclick = async () => {
     if (!confirm(`Supprimer les ${faites.length} note${faites.length > 1 ? 's' : ''} faite${faites.length > 1 ? 's' : ''} ?`)) return;
     await nEcrire((await nLire()).filter(n => !n.fait)); vueNotes();

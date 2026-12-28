@@ -12,6 +12,7 @@ public class WidgetPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "notes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "bascules", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ecam", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lireEcam", returnType: CAPPluginReturnPromise),
     ]
     static let base = "group.com.tomparet.jarvis"
     private var dossier: URL? {
@@ -56,6 +57,13 @@ public class WidgetPlugin: CAPPlugin, CAPBridgedPlugin {
             WidgetCenter.shared.reloadAllTimelines()
             call.resolve(["ok": true])
         } catch { call.reject("Widget : \(error.localizedDescription)") }
+    }
+
+    /// pour afficher Mon ECAM dans les Notes de Jarvis
+    @objc func lireEcam(_ call: CAPPluginCall) {
+        guard let d = dossier, let data = try? Data(contentsOf: d.appendingPathComponent("ecam.json")),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { call.resolve(["items": [], "maj": 0]); return }
+        call.resolve(["items": o["items"] ?? [], "maj": o["maj"] ?? 0])
     }
 
     /// ce qui a été coché/décoché dans le widget depuis la dernière fois ({"id": fait}), puis on efface

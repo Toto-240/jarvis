@@ -217,7 +217,7 @@ func configWidget(_ kind: String, _ contenu: Contenu, _ nom: String, _ desc: Str
 }
 
 struct WidgetAFaire: Widget {
-    var body: some WidgetConfiguration { configWidget("JarvisAFaire", .tout, "À faire · Jarvis + Mon ECAM", "Tes notes Jarvis et ce que tu as à faire dans Mon ECAM, côte à côte.", "jarvis://notes") }
+    var body: some WidgetConfiguration { configWidget("JarvisAFaire", .tout, "Notes · Jarvis + Mon ECAM", "Tes notes Jarvis (à cocher) et ce que tu as à faire dans Mon ECAM, dans le même widget.", "jarvis://notes") }
 }
 struct WidgetNotes: Widget {
     var body: some WidgetConfiguration { configWidget("JarvisNotes", .jarvis, "Notes Jarvis", "Tes notes Jarvis : coche-les directement depuis l'écran d'accueil.", "jarvis://notes") }
@@ -228,5 +228,5 @@ struct WidgetEcam: Widget {
 
 @main
 struct JarvisWidgets: WidgetBundle {
-    var body: some Widget { WidgetAFaire(); WidgetNotes(); WidgetEcam() }
+    var body: some Widget { WidgetAFaire() }
 }
