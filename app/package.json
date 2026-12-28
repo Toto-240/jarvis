@@ -18,7 +18,8 @@
     "jarvis-documents": "file:plugins/documents",
     "jarvis-reseau": "file:plugins/reseau",
     "jarvis-dicta": "file:plugins/dicta",
-    "jarvis-reveil": "file:plugins/reveil"
+    "jarvis-reveil": "file:plugins/reveil",
+    "jarvis-widget": "file:plugins/widget"
   },
   "devDependencies": {
     "@capacitor/cli": "latest"

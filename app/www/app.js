@@ -1882,7 +1882,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   if (Verrou.on && !retourEcam) { Verrou.montrer(); Verrou.ouvrir(); }
   try {   // on cache tout dès que Jarvis passe en arrière-plan (aussi dans le sélecteur d'applis), Face ID au retour
     AppInfo && AppInfo.addListener('pause', () => { if (Verrou.on) Verrou.montrer(); });
-    AppInfo && AppInfo.addListener('resume', () => { if (Verrou.on) { Verrou.montrer(); Verrou.ouvrir(); } });
+    AppInfo && AppInfo.addListener('resume', async () => {
+      if (Verrou.on) { Verrou.montrer(); Verrou.ouvrir(); }
+      if (await nSyncWidget()) { if (location.hash === '' || location.hash === '#') widgetNotes(); else if (location.hash === '#notes') vueNotes(); }
+    });
+    // lien jarvis://notes (toucher le widget)
+    AppInfo && AppInfo.addListener('appUrlOpen', e => { const r = String(e && e.url || '').replace(/^jarvis:\/\//, '').replace(/\/$/, ''); if (r === 'ecam') ouvrirEcam(); else if (r) aller('#' + r); });
   } catch (e) {}
   document.addEventListener('visibilitychange', () => { if (document.hidden && Verrou.on) Verrou.montrer(); });
   try { if (AppInfo) VERSION = (await AppInfo.getInfo()).version || VERSION; } catch (e) {}
@@ -1890,6 +1895,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   planifierNotifsCine(false);
   rPlanifier(false);   // rappels Repas (décongélation selon le planning)
   nPlanifier(false);   // rappels des Notes
+  nSyncWidget().then(c => { if (c && (location.hash === '' || location.hash === '#')) widgetNotes(); });   // widget de l'écran d'accueil
   tPlanifier(false);   // « Pars dans 5 min » (Trajets)
   setTimeout(sauvegardeAuto, 8000);   // sauvegarde automatique (une fois par jour)
   rafraichirListeCine(false).then(n => { if (n) { toast(n > 1 ? n + ' dates de sortie ont changé' : 'Une date de sortie a changé');

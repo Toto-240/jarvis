@@ -6,7 +6,27 @@ const NOTES_MAX_WIDGET = 3;
 const nTrier = l => [...l].sort((a, b) => (a.fait - b.fait) || (b.important - a.important) ||
   ((a.rappel || '9') < (b.rappel || '9') ? -1 : (a.rappel || '9') > (b.rappel || '9') ? 1 : 0) || b.cree - a.cree);
 async function nLire() { return await Stock.lire('notes', []); }
-async function nEcrire(l) { await Stock.ecrire('notes', l); nPlanifier(false); }
+async function nEcrire(l) { await Stock.ecrire('notes', l); nPlanifier(false); nWidget(l); }
+// widget de l'écran d'accueil de l'iPhone : on lui envoie les notes, et on reprend ce qui y a été coché
+const WidgetNatif = () => { try { return window.Capacitor && window.Capacitor.isNativePlatform() ? (window.Capacitor.Plugins.Widget || null) : null; } catch (e) { return null; } };
+async function nWidget(l) {
+  const W = WidgetNatif(); if (!W) return;
+  try { await W.notes({notes: nTrier(l || await nLire()).slice(0, 30).map(n => ({id: n.id, t: n.texte, imp: !!n.important, fait: !!n.fait, rappel: n.rappel || undefined}))}); } catch (e) {}
+}
+async function nSyncWidget() {
+  const W = WidgetNatif(); if (!W) return false;
+  let change = false;
+  try {
+    const b = (await W.bascules()).bascules || {};
+    if (Object.keys(b).length) {
+      const l = await nLire();
+      for (const [id, fait] of Object.entries(b)) { const n = l.find(x => x.id === +id); if (n && n.fait !== fait) { n.fait = fait; change = true; } }
+      if (change) { await Stock.ecrire('notes', l); nPlanifier(false); }
+    }
+    await nWidget();
+  } catch (e) {}
+  return change;
+}
 function nQuandRappel(iso) {
   const d = new Date(iso), auj = new Date(), dem = new Date(Date.now() + 864e5);
   const h = d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});

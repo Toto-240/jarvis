@@ -77,6 +77,8 @@ jobs:
           plutil -replace NSLocalNetworkUsageDescription -string "Jarvis cherche les appareils de ton Wi-Fi (appli Réseau) et parle à ton PC (Transfert)." "$PL"
           plutil -replace NSBonjourServices -json '["_airplay._tcp","_raop._tcp","_googlecast._tcp","_ipp._tcp","_ipps._tcp","_printer._tcp","_pdl-datastream._tcp","_smb._tcp","_companion-link._tcp","_device-info._tcp","_http._tcp","_ssh._tcp","_rfb._tcp","_hap._tcp","_spotify-connect._tcp","_workstation._tcp","_sftp-ssh._tcp","_amzn-wplay._tcp","_homekit._tcp","_sonos._tcp"]' "$PL"
           # Réveils de l'école (AlarmKit, iOS 26+)
+          # lien jarvis:// (le widget ouvre Jarvis sur les notes)
+          plutil -replace CFBundleURLTypes -json '[{"CFBundleURLName":"com.tomparet.jarvis","CFBundleURLSchemes":["jarvis"]}]' "$PL"
           plutil -replace NSAlarmKitUsageDescription -string "Jarvis règle tes réveils d'après ton emploi du temps de l'ECAM." "$PL"
           plutil -replace NSFaceIDUsageDescription -string "Jarvis utilise Face ID pour protéger tes données." "$PL"
           # Wi-Fi de la maison : autoriser http://192.168.x.x (adresses locales uniquement)
@@ -91,6 +93,14 @@ jobs:
           cd ios/App
           ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document
           ruby ../../ios-partage/ajouter_partage.rb
+
+      - name: Widget de l'écran d'accueil
+        run: |
+          set -e
+          mkdir -p ios/App/Widgets
+          cp ios-widgets/JarvisWidgets.swift ios-widgets/Info.plist ios/App/Widgets/
+          cd ios/App
+          ruby ../../ios-widgets/ajouter_widgets.rb
 
       - name: Compiler (sans signature)
         run: |
@@ -112,7 +122,14 @@ jobs:
           test -n "$APP"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
-          ls "Payload/App.app/PlugIns" && test -d "Payload/App.app/PlugIns/Partage.appex"
+          ls "Payload/App.app/PlugIns" && test -d "Payload/App.app/PlugIns/Partage.appex" && test -d "Payload/App.app/PlugIns/Widgets.appex"
+          # signature « ad hoc » avec le groupe d'applis : SideStore lit ces droits et crée le groupe partagé app ↔ widget
+          A=Payload/App.app
+          find "$A/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign -f -s - {} \; 2>/dev/null || true
+          codesign -f -s - "$A/PlugIns/Partage.appex"
+          codesign -f -s - --entitlements ios-widgets/groupe.entitlements "$A/PlugIns/Widgets.appex"
+          codesign -f -s - --entitlements ios-widgets/groupe.entitlements "$A"
+          codesign -d --entitlements - "$A" 2>/dev/null | grep -q application-groups && echo "Groupe d'applis signé ✓"
           zip -qry Jarvis.ipa Payload
           ls -lh Jarvis.ipa
 

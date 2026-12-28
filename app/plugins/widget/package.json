@@ -1,0 +1,10 @@
+{
+  "name": "jarvis-widget",
+  "version": "1.0.0",
+  "description": "Jarvis : données des widgets de l'écran d'accueil",
+  "private": true,
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=7.0.0" }
+}
