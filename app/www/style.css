@@ -1042,3 +1042,24 @@ body.accueil.mode-perso::before{background:
 .n-ecam-i{width:22px;text-align:center;font-size:15px;flex:none;padding-top:1px}
 .n-ecam .n-txt small{display:block}.n-ecam.retard .n-txt small{color:#ff6b6b;font-weight:600}
 .n-liste-ecam{cursor:pointer}
+
+/* ===== Émissions ===== */
+.em-intro{display:flex;flex-direction:column;gap:4px;background:linear-gradient(135deg,rgba(20,184,166,.2),var(--carte));border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.em-intro b{font-size:16px}.em-intro span{font-size:13.5px;color:var(--doux);line-height:1.4}.em-intro a{color:#14b8a6;font-weight:600}
+.em-filtres{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 8px;padding:0 16px;scrollbar-width:none}
+.em-filtres button{flex:none;border:1px solid var(--sep);background:var(--carte);color:var(--texte);border-radius:16px;padding:7px 11px;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+.em-filtres button.on{background:#14b8a6;border-color:#14b8a6;color:#fff;font-weight:600}
+.em-petits button{font-size:12.5px;padding:5px 9px}.em-sep{flex:none;width:1px;background:var(--sep);margin:4px 2px}
+.em-h{margin:16px 2px 8px;font-size:17px}
+.em-note{font-size:12.5px;color:var(--doux);background:rgba(250,204,21,.12);border-radius:12px;padding:8px 10px;margin:0 0 8px;line-height:1.4}
+.em-carte{background:var(--carte);border-radius:16px;padding:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:7px}
+.em-carte.suivi{box-shadow:inset 3px 0 0 #14b8a6}
+.em-tete{display:flex;align-items:center;gap:10px}.em-ico{font-size:24px;width:32px;text-align:center}
+.em-titre{flex:1;min-width:0}.em-titre b{display:block;font-size:16px}.em-titre small{display:block;font-size:12px;color:var(--doux)}
+.em-fav{border:0;background:none;font-size:22px;color:#f59e0b;cursor:pointer;padding:2px 4px}
+.em-badge{align-self:flex-start;font-size:12px;font-weight:700;color:#0d9488;background:rgba(20,184,166,.14);border-radius:10px;padding:3px 8px}
+.em-badge-top{color:#b45309;background:rgba(245,158,11,.14)}
+html.nuit .em-badge,body.sombre .em-badge{color:#5eead4}
+.em-d{margin:0;font-size:14px;line-height:1.45}.em-pt{margin:0;font-size:12.5px;color:var(--doux);line-height:1.4}
+.em-liens{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.em-suivi{margin-left:auto;border:0;background:none;color:#14b8a6;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}

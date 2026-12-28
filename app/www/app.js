@@ -152,6 +152,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'actu', nom: 'Actu cyber', desc: 'Le journal de la cybersécurité, vérifié', coul: '#0a84ff',
    ico: SVG('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')},
+  {id: 'emissions', nom: 'Émissions', desc: 'Podcasts, émissions et cartes en direct : tech et cyber', coul: '#14b8a6',
+   ico: SVG('<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 3l4 4 4-4M10 11v5l4-2.5z"/>')},
   {id: 'alternance', nom: 'Alternance', desc: 'Offres iziA faites pour toi', coul: '#30b0c7',
    ico: SVG('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/>')},
   {id: 'ecam', nom: 'Mon ECAM', desc: "Ouvrir l'appli", coul: '#ff9500',
@@ -176,7 +178,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, reseau: vueReseau, revisions: vueRevisions};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, emissions: vueEmissions, reseau: vueReseau, revisions: vueRevisions};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -185,7 +187,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', emissions: 'Émissions', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
@@ -210,6 +212,7 @@ const ICONES = {
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
   revisions: ['#22c55e', '<path class="s" d="M4.2 4.6A1.8 1.8 0 0 1 6 2.8h13.2v15.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path class="p" d="M4.2 20.2A1.8 1.8 0 0 0 6 22h13.2v-3.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path fill="none" stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8.6 9.6l2.2 2.2 4.4-4.6"/>'],
   reseau: ['#2dd4bf', '<path fill="none" stroke="var(--k)" stroke-width="2.1" stroke-linecap="round" d="M2.6 9.2a14 14 0 0 1 18.8 0M5.6 12.6a9.4 9.4 0 0 1 12.8 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle class="p" cx="12" cy="19.4" r="1.7"/>'],
+  emissions: ['#14b8a6', '<rect class="s" x="2.6" y="6.2" width="18.8" height="13.4" rx="2.6"/><path class="p" d="M7.6 2.6l4.4 3.6 4.4-3.6"/><path fill="var(--k)" d="M10 10v6.2l5.2-3.1z"/><circle class="p" cx="19.4" cy="4.6" r="2.2"/>'],
   journal: ['#a78bfa', '<path class="s" d="M6.6 2.6h11.2a2 2 0 0 1 2 2v13.6H6.6z"/><path class="p" d="M4.2 4.8a2.2 2.2 0 0 1 2.2-2.2h1.4v16.6H6.4a2.2 2.2 0 0 0-2.2 2.2z"/><path class="p" d="M4.2 21.4a2.2 2.2 0 0 1 2.2-2.2h13.4v2.4H6.4z"/><path stroke="var(--k)" stroke-width="1.8" stroke-linecap="round" fill="none" d="M10.6 7.6h6M10.6 11h4.2"/>'],
   cartes: ['#ef4444', '<rect class="s" x="9.2" y="2.6" width="11.4" height="15.4" rx="2.2" transform="rotate(12 14.9 10.3)"/><rect class="p" x="3.4" y="5.6" width="11.4" height="15.8" rx="2.2"/><path fill="var(--k)" d="M9.1 10.2c-1.3-1.5-3.4-.4-2.9 1.3.4 1.4 2.9 3.1 2.9 3.1s2.5-1.7 2.9-3.1c.5-1.7-1.6-2.8-2.9-1.3z"/>'],
   cultes: ['#f43f5e', '<rect class="s" x="2.6" y="4" width="18.8" height="16" rx="3.2"/><path class="p" d="M12 7.4l1.5 3.05 3.35.5-2.42 2.36.57 3.33L12 15.07l-3 1.57.57-3.33-2.42-2.36 3.35-.5z"/>'],
