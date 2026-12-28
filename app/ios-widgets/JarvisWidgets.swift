@@ -69,6 +69,42 @@ struct Fournisseur: TimelineProvider {
     }
 }
 
+let violet = Color(red: 0.55, green: 0.36, blue: 0.96)
+
+func quand(_ iso: String?) -> String? {
+    guard let iso = iso else { return nil }
+    let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    guard let d = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return nil }
+    let h = DateFormatter(); h.locale = Locale(identifier: "fr_FR"); h.dateFormat = "HH:mm"
+    if Calendar.current.isDateInToday(d) { return "auj. " + h.string(from: d) }
+    if Calendar.current.isDateInTomorrow(d) { return "demain " + h.string(from: d) }
+    h.dateFormat = "d MMM HH:mm"; return h.string(from: d)
+}
+
+struct LigneNote: View {
+    let n: NoteW; let compacte: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: 7) {
+            if #available(iOS 17.0, *) {
+                Button(intent: BasculerNote(id: n.id)) { coche }.buttonStyle(.plain)
+            } else { coche }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(n.t).font(.system(size: compacte ? 12.5 : 13.5, weight: n.imp && !n.fait ? .semibold : .regular))
+                    .foregroundStyle(n.fait ? Color.secondary : (n.imp ? Color.red : Color.primary))
+                    .strikethrough(n.fait).lineLimit(compacte ? 1 : 2)
+                if !compacte, !n.fait, let q = quand(n.rappel) { Text("🔔 " + q).font(.system(size: 10.5)).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+    var coche: some View {
+        ZStack {
+            Circle().strokeBorder(n.fait ? violet : Color.secondary.opacity(0.6), lineWidth: 1.6).background(Circle().fill(n.fait ? violet : .clear))
+            if n.fait { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
+        }.frame(width: 17, height: 17).padding(.top, 1)
+    }
+}
+
 let bleu = Color(red: 0.23, green: 0.51, blue: 0.96)
 
 struct LigneEcam: View {
