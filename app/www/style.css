@@ -1063,3 +1063,32 @@ html.nuit .em-badge,body.sombre .em-badge{color:#5eead4}
 .em-d{margin:0;font-size:14px;line-height:1.45}.em-pt{margin:0;font-size:12.5px;color:var(--doux);line-height:1.4}
 .em-liens{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .em-suivi{margin-left:auto;border:0;background:none;color:#14b8a6;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+
+/* ===== Anniversaires ===== */
+#anniv-jour{cursor:pointer;margin-bottom:10px}
+.an-bandeau{display:flex;align-items:center;gap:12px;border-radius:20px;padding:16px;color:#fff;background:linear-gradient(135deg,#ec4899,#f97316);box-shadow:0 8px 24px rgba(236,72,153,.3)}
+.an-bandeau>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.an-bandeau small{font-size:13px;opacity:.9}.an-bandeau b{font-size:22px;font-weight:800;line-height:1.2}.an-bandeau em{font-style:normal;font-size:15px;font-weight:600;opacity:.9}
+.an-gateau{font-size:44px;animation:an-saut 1.6s ease-in-out infinite}.an-conf{font-size:28px}
+@keyframes an-saut{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.an-gateau{animation:none}}
+.an-grand{margin-bottom:12px}.an-grand b{font-size:24px}
+.an-demain{margin-top:6px;font-size:13.5px;background:var(--carte);border-radius:12px;padding:8px 12px}
+.an-demain.an-seul{margin-top:0;font-size:14.5px;background:linear-gradient(135deg,rgba(236,72,153,.16),var(--carte))}
+.an-q{margin:10px 0 0}
+.an-h{margin:18px 2px 8px;font-size:17px}
+.an-liste{display:flex;flex-direction:column;gap:6px}
+.an-l{display:flex;align-items:center;gap:10px;width:100%;border:0;background:var(--carte);color:var(--texte);border-radius:14px;padding:11px 12px;text-align:left;font-family:inherit;cursor:pointer}
+.an-l.jour{box-shadow:inset 3px 0 0 #ec4899;background:linear-gradient(135deg,rgba(236,72,153,.14),var(--carte))}
+.an-ic{font-size:22px;width:30px;text-align:center}
+.an-t{flex:1;min-width:0}.an-t b{display:block;font-size:15.5px}.an-t small{display:block;font-size:12.5px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-j{font-size:13px;font-weight:700;color:var(--doux);white-space:nowrap}.an-j.proche{color:#ec4899}
+.an-date{display:grid;grid-template-columns:1fr 1.6fr 1.1fr;gap:6px}
+.w-anniv{display:flex;flex-direction:column;gap:4px;width:100%;border:0;border-radius:18px;padding:12px;text-align:left;font-family:inherit;color:var(--texte);background:linear-gradient(160deg,rgba(236,72,153,.18),var(--carte));cursor:pointer}
+.wa-tete{display:flex;justify-content:space-between;font-size:14px;margin-bottom:2px}
+.wa-l{display:flex;justify-content:space-between;gap:6px;font-size:13.5px}.wa-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wa-l small{color:var(--doux);white-space:nowrap}
+/* sur l'accueil (fond sombre), même style que les autres widgets */
+#anniv-jour .an-demain{background:rgba(255,255,255,.12);color:#fff}
+#anniv-jour .an-demain.an-seul{background:linear-gradient(135deg,rgba(236,72,153,.35),rgba(255,255,255,.1))}
+.w-anniv{color:#fff;background:linear-gradient(160deg,rgba(236,72,153,.32),rgba(255,255,255,.1))}
+.w-anniv .wa-l small{color:rgba(255,255,255,.7)}

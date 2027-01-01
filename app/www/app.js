@@ -152,6 +152,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'actu', nom: 'Actu cyber', desc: 'Le journal de la cybersécurité, vérifié', coul: '#0a84ff',
    ico: SVG('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')},
+  {id: 'anniv', nom: 'Anniversaires', desc: 'Les dates de naissance, rappelées en grand le jour J', coul: '#ec4899',
+   ico: SVG('<path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 16c2 1.2 4 1.2 6 0s4-1.2 6 0 3 .8 4 0M12 11V7M12 3.5c.9 1 .9 2 0 3-.9-1-.9-2 0-3z"/>')},
   {id: 'emissions', nom: 'Émissions', desc: 'Podcasts, émissions et cartes en direct : tech et cyber', coul: '#14b8a6',
    ico: SVG('<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 3l4 4 4-4M10 11v5l4-2.5z"/>')},
   {id: 'alternance', nom: 'Alternance', desc: 'Offres iziA faites pour toi', coul: '#30b0c7',
@@ -178,7 +180,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, emissions: vueEmissions, reseau: vueReseau, revisions: vueRevisions};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, emissions: vueEmissions, anniv: vueAnniv, reseau: vueReseau, revisions: vueRevisions};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -187,7 +189,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', emissions: 'Émissions', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', emissions: 'Émissions', anniv: 'Anniversaires', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
@@ -212,6 +214,7 @@ const ICONES = {
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
   revisions: ['#22c55e', '<path class="s" d="M4.2 4.6A1.8 1.8 0 0 1 6 2.8h13.2v15.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path class="p" d="M4.2 20.2A1.8 1.8 0 0 0 6 22h13.2v-3.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path fill="none" stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8.6 9.6l2.2 2.2 4.4-4.6"/>'],
   reseau: ['#2dd4bf', '<path fill="none" stroke="var(--k)" stroke-width="2.1" stroke-linecap="round" d="M2.6 9.2a14 14 0 0 1 18.8 0M5.6 12.6a9.4 9.4 0 0 1 12.8 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle class="p" cx="12" cy="19.4" r="1.7"/>'],
+  anniv: ['#ec4899', '<path class="p" d="M3.6 21.2h16.8v-7.6a2.2 2.2 0 0 0-2.2-2.2H5.8a2.2 2.2 0 0 0-2.2 2.2z"/><path stroke="var(--k)" stroke-width="1.6" fill="none" stroke-linecap="round" d="M3.8 16.2c2.2 1.3 4.2 1.3 6.2 0s4-1.3 6 0 3.2.9 4.2 0"/><path class="s" d="M11 11.4V7.6h2v3.8z"/><path class="p" d="M12 2.6c1.2 1.3 1.2 2.6 0 3.9-1.2-1.3-1.2-2.6 0-3.9z"/>'],
   emissions: ['#14b8a6', '<rect class="s" x="2.6" y="6.2" width="18.8" height="13.4" rx="2.6"/><path class="p" d="M7.6 2.6l4.4 3.6 4.4-3.6"/><path fill="var(--k)" d="M10 10v6.2l5.2-3.1z"/><circle class="p" cx="19.4" cy="4.6" r="2.2"/>'],
   journal: ['#a78bfa', '<path class="s" d="M6.6 2.6h11.2a2 2 0 0 1 2 2v13.6H6.6z"/><path class="p" d="M4.2 4.8a2.2 2.2 0 0 1 2.2-2.2h1.4v16.6H6.4a2.2 2.2 0 0 0-2.2 2.2z"/><path class="p" d="M4.2 21.4a2.2 2.2 0 0 1 2.2-2.2h13.4v2.4H6.4z"/><path stroke="var(--k)" stroke-width="1.8" stroke-linecap="round" fill="none" d="M10.6 7.6h6M10.6 11h4.2"/>'],
   cartes: ['#ef4444', '<rect class="s" x="9.2" y="2.6" width="11.4" height="15.4" rx="2.2" transform="rotate(12 14.9 10.3)"/><rect class="p" x="3.4" y="5.6" width="11.4" height="15.8" rx="2.2"/><path fill="var(--k)" d="M9.1 10.2c-1.3-1.5-3.4-.4-2.9 1.3.4 1.4 2.9 3.1 2.9 3.1s2.5-1.7 2.9-3.1c.5-1.7-1.6-2.8-2.9-1.3z"/>'],
@@ -231,7 +234,7 @@ function iconeApp(id) {
 }
 
 // ---------- deux modes : École et Perso (chaque appli est dans l'un, l'autre ou les deux ; réglable)
-const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso', cartes: 'perso', journal: 'perso'};
+const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso', cartes: 'perso', journal: 'perso', anniv: 'perso'};
 const modeActuel = async () => (await Stock.lire('jarvis_mode', 'ecole')) === 'perso' ? 'perso' : 'ecole';
 async function modesApps() { return Object.assign({}, MODES_DEFAUT, await Stock.lire('apps_modes', {})); }
 const dansMode = (modes, id, mode) => { const m = modes[id] || 'ecole'; return m === 'deux' || m === mode; };
@@ -316,12 +319,13 @@ const WIDGETS = [
   {id: 'meteo', nom: '🌤 Météo', html: '<button class="w-meteo" id="w-meteo"><span class="wm-c">Météo…</span></button>'},
   {id: 'notes', nom: '📝 Notes', demi: true, html: '<div class="w-notes" id="w-notes"></div>'},
   {id: 'trajet', nom: '🚌 Trajets', demi: true, html: '<button class="w-trajet" id="w-trajet" hidden></button>'},
+  {id: 'anniv', nom: '🎂 Anniversaires', demi: true, html: '<button class="w-anniv" id="w-anniv"></button>'},
 ];
 const cleWidgets = mode => mode === 'perso' ? 'accueil_widgets_perso' : 'accueil_widgets';
 async function widgetsAccueil(mode = 'ecole') {
-  const enr = await Stock.lire(cleWidgets(mode), mode === 'perso' ? [{id: 'meteo', on: true}, {id: 'notes', on: false}, {id: 'trajet', on: false}] : []);
+  const enr = await Stock.lire(cleWidgets(mode), mode === 'perso' ? [{id: 'meteo', on: true}, {id: 'notes', on: false}, {id: 'trajet', on: false}, {id: 'anniv', on: false}] : []);
   const liste = enr.filter(w => WIDGETS.some(x => x.id === w.id));
-  WIDGETS.forEach(w => { if (!liste.some(x => x.id === w.id)) liste.push({id: w.id, on: true}); });
+  WIDGETS.forEach(w => { if (!liste.some(x => x.id === w.id)) liste.push({id: w.id, on: w.id !== 'anniv'}); });
   return liste;
 }
 function htmlWidgets(liste) {
@@ -358,6 +362,7 @@ async function vueAccueil() {
     <div class="mode-sw" role="tablist" aria-label="Mode">
       <button role="tab" data-mode="ecole" aria-selected="${mode === 'ecole'}">🎓 École</button>
       <button role="tab" data-mode="perso" aria-selected="${mode === 'perso'}">🏠 Perso</button><i class="mode-curseur"></i></div>
+    <div id="anniv-jour" hidden></div>
     ${htmlWidgets(widgets)}
     <div id="rappels"></div>
     ${ordre.length ? '' : `<div class="carte vide" style="margin-top:6px">Aucune appli dans ce mode.<br>Touche « Modes » en bas pour en ajouter.</div>`}
@@ -383,6 +388,7 @@ async function vueAccueil() {
   widgetNotes();
   widgetTrajet();
   widgetFocus();
+  anBandeauAccueil(); widgetAnniv();
   const pastille = (id, n) => { const b = $('#badge-' + id); if (b && n) { b.textContent = n > 99 ? '99+' : n; b.hidden = false; } };
   // transferts reçus
   nouveauxTransferts().then(n => pastille('transfert', n)).catch(() => {});
@@ -1665,6 +1671,7 @@ const NOTIFS_IPHONE = [
   ['trajets', '🚌 Trajets', '« Pars dans 5 min »'],
   ['focus', '⏱ Focus', 'Fin de séance et de pause'],
   ['culture', '🧠 Culture G', 'Rappel du fait du jour (heure réglée dans Culture G)'],
+  ['anniv', '🎂 Anniversaires', 'Le jour J à 9 h'],
   ['journal', '📔 Ma journée', 'Rappel du soir pour noter ta journée (heure réglée dans Ma journée)'],
 ];
 const NOTIFS_ROBOTS = [
@@ -1684,6 +1691,7 @@ async function replanifierTout() {
   try { const f = await fAvancer(); fPlanifier(f.e, f.c); } catch (e) {}
   const h = await Stock.lire('cg_rappel', null); cgPlanifier(h || null);
   const hj = await Stock.lire('journal_rappel', null); joPlanifier(hj || null);
+  anPlanifier();
 }
 // toucher une notification qui a une route (ex. rappel de Ma journée) ouvre le bon écran
 try { if (LocalNotifications) LocalNotifications.addListener('localNotificationActionPerformed', a => { const r = a && a.notification && a.notification.extra && a.notification.extra.route; if (r) aller(r); }); } catch (e) {}
@@ -1749,7 +1757,7 @@ async function planifierNotifsCine(demander) {
       if (veille.getTime() > maintenant) notifs.push({id: 1000000 + (f.id % 900000), title: '🎬 Demain au cinéma', body: `${f.titre} sort demain.`,
         schedule: {at: veille, allowWhileIdle: true}, extra: {cine: true, film: f.id}});
     }
-    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 12)});   // iOS : 64 au total (12 ciné + 12 repas + 10 notes + 6 trajets + 2 focus + 1 culture + 20 Mon ECAM)
+    if (notifs.length) await LocalNotifications.schedule({notifications: notifs.slice(0, 8)});   // iOS : 64 au total (8 ciné + 12 repas + 10 notes + 6 trajets + 2 focus + 1 culture + 1 journal + 3 anniversaires + 20 Mon ECAM)
   } catch (e) { console.warn('notifs', e); }
 }
 
