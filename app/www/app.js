@@ -152,6 +152,8 @@ const MINI_APPS = [
    ico: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>')},
   {id: 'actu', nom: 'Actu cyber', desc: 'Le journal de la cybersécurité, vérifié', coul: '#0a84ff',
    ico: SVG('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')},
+  {id: 'multilive', nom: 'MultiLive', desc: 'Plusieurs streams Twitch, YouTube ou Kick en même temps', coul: '#9146ff',
+   ico: SVG('<rect x="2.5" y="4" width="8.5" height="7" rx="1.5"/><rect x="13" y="4" width="8.5" height="7" rx="1.5"/><rect x="2.5" y="13" width="8.5" height="7" rx="1.5"/><rect x="13" y="13" width="8.5" height="7" rx="1.5"/>')},
   {id: 'anniv', nom: 'Anniversaires', desc: 'Les dates de naissance, rappelées en grand le jour J', coul: '#ec4899',
    ico: SVG('<path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 16c2 1.2 4 1.2 6 0s4-1.2 6 0 3 .8 4 0M12 11V7M12 3.5c.9 1 .9 2 0 3-.9-1-.9-2 0-3z"/>')},
   {id: 'emissions', nom: 'Émissions', desc: 'Podcasts, émissions et cartes en direct : tech et cyber', coul: '#14b8a6',
@@ -180,7 +182,7 @@ async function afficher() {
   const [route, arg] = location.hash.replace('#', '').split('/');
   const vues = {'': vueAccueil, transfert: vueTransfert, cinema: vueCinema, film: vueFilm, seance: vueSeance, meteo: vueMeteo, 'meteo-notif': vueMeteoNotif, repas: vueRepas, monpc: vueMonPC, notes: vueNotes,
                 fichiers: vueFichiers, pc: vuePC, ecam: vueEcam, reglages: vueReglages,
-                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, emissions: vueEmissions, anniv: vueAnniv, reseau: vueReseau, revisions: vueRevisions};
+                code: vueCode, apps: vueApps, site: vueSite, alternance: vueAlternance, actu: vueActu, trajets: vueTrajets, focus: vueFocus, docs: vueDocs, culture: vueCulture, cultes: vueCultes, cartes: vueCartes, journal: vueJournal, emissions: vueEmissions, anniv: vueAnniv, multilive: vueMultilive, reseau: vueReseau, revisions: vueRevisions};
   const accueil = !route;
   $('#retour').hidden = accueil;
   $('#barre').className = accueil ? 'accueil' : '';
@@ -189,7 +191,7 @@ async function afficher() {
   if (!accueil) document.body.classList.remove('rangement');
   $('#titre').textContent = accueil ? 'Jarvis' : ({transfert: 'Transfert', cinema: 'Mon cinéma', film: 'Film', seance: 'Film', meteo: 'Météo', 'meteo-notif': 'Notification météo', repas: 'Repas', monpc: 'Mon PC', notes: 'Notes',
     fichiers: 'Fichiers', pc: 'Fichiers', ecam: 'Mon ECAM', reglages: 'Réglages', code: 'Code',
-    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', emissions: 'Émissions', anniv: 'Anniversaires', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
+    apps: 'Mes apps', site: 'Mon site', alternance: 'Alternance', actu: 'Actu cyber', trajets: 'Trajets', focus: 'Focus', docs: 'Documents', culture: 'Culture G', cultes: 'Films cultes', cartes: 'Carte', journal: 'Ma journée', emissions: 'Émissions', anniv: 'Anniversaires', multilive: 'MultiLive', reseau: 'Réseau', revisions: 'Révisions'}[route] || 'Jarvis');
   $('#btn-reglages').style.visibility = route === 'reglages' ? 'hidden' : 'visible';
   $('#btn-apps').style.visibility = route === 'apps' ? 'hidden' : 'visible';
   $('#btn-focus').style.visibility = route === 'focus' ? 'hidden' : 'visible';
@@ -214,6 +216,7 @@ const ICONES = {
   focus: ['#ffb340', '<rect class="s" x="9.4" y="1.4" width="5.2" height="2.4" rx="1.2"/><circle class="p" cx="12" cy="13.6" r="8.2"/><path stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M12 9.4v4.4l3 2"/>'],
   revisions: ['#22c55e', '<path class="s" d="M4.2 4.6A1.8 1.8 0 0 1 6 2.8h13.2v15.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path class="p" d="M4.2 20.2A1.8 1.8 0 0 0 6 22h13.2v-3.6H6a1.8 1.8 0 0 0-1.8 1.8z"/><path fill="none" stroke="var(--k)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8.6 9.6l2.2 2.2 4.4-4.6"/>'],
   reseau: ['#2dd4bf', '<path fill="none" stroke="var(--k)" stroke-width="2.1" stroke-linecap="round" d="M2.6 9.2a14 14 0 0 1 18.8 0M5.6 12.6a9.4 9.4 0 0 1 12.8 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle class="p" cx="12" cy="19.4" r="1.7"/>'],
+  multilive: ['#9146ff', '<rect class="p" x="2.4" y="3.8" width="8.8" height="7.2" rx="1.8"/><rect class="s" x="12.8" y="3.8" width="8.8" height="7.2" rx="1.8"/><rect class="s" x="2.4" y="13" width="8.8" height="7.2" rx="1.8"/><rect class="p" x="12.8" y="13" width="8.8" height="7.2" rx="1.8"/><path fill="var(--k)" d="M5.8 5.6v3.6l3-1.8z"/>'],
   anniv: ['#ec4899', '<path class="p" d="M3.6 21.2h16.8v-7.6a2.2 2.2 0 0 0-2.2-2.2H5.8a2.2 2.2 0 0 0-2.2 2.2z"/><path stroke="var(--k)" stroke-width="1.6" fill="none" stroke-linecap="round" d="M3.8 16.2c2.2 1.3 4.2 1.3 6.2 0s4-1.3 6 0 3.2.9 4.2 0"/><path class="s" d="M11 11.4V7.6h2v3.8z"/><path class="p" d="M12 2.6c1.2 1.3 1.2 2.6 0 3.9-1.2-1.3-1.2-2.6 0-3.9z"/>'],
   emissions: ['#14b8a6', '<rect class="s" x="2.6" y="6.2" width="18.8" height="13.4" rx="2.6"/><path class="p" d="M7.6 2.6l4.4 3.6 4.4-3.6"/><path fill="var(--k)" d="M10 10v6.2l5.2-3.1z"/><circle class="p" cx="19.4" cy="4.6" r="2.2"/>'],
   journal: ['#a78bfa', '<path class="s" d="M6.6 2.6h11.2a2 2 0 0 1 2 2v13.6H6.6z"/><path class="p" d="M4.2 4.8a2.2 2.2 0 0 1 2.2-2.2h1.4v16.6H6.4a2.2 2.2 0 0 0-2.2 2.2z"/><path class="p" d="M4.2 21.4a2.2 2.2 0 0 1 2.2-2.2h13.4v2.4H6.4z"/><path stroke="var(--k)" stroke-width="1.8" stroke-linecap="round" fill="none" d="M10.6 7.6h6M10.6 11h4.2"/>'],
@@ -234,7 +237,7 @@ function iconeApp(id) {
 }
 
 // ---------- deux modes : École et Perso (chaque appli est dans l'un, l'autre ou les deux ; réglable)
-const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso', cartes: 'perso', journal: 'perso', anniv: 'perso'};
+const MODES_DEFAUT = {repas: 'perso', cinema: 'perso', cultes: 'perso', cartes: 'perso', journal: 'perso', anniv: 'perso', multilive: 'perso'};
 const modeActuel = async () => (await Stock.lire('jarvis_mode', 'ecole')) === 'perso' ? 'perso' : 'ecole';
 async function modesApps() { return Object.assign({}, MODES_DEFAUT, await Stock.lire('apps_modes', {})); }
 const dansMode = (modes, id, mode) => { const m = modes[id] || 'ecole'; return m === 'deux' || m === mode; };
@@ -1771,6 +1774,18 @@ async function ouvrirLien(url, dehors) {
 // Mon ECAM s'ouvre DANS Jarvis (même fenêtre) : enregistreur, impression et rappels viennent des modules de Jarvis.
 // Le bouton « ‹ Jarvis » de Mon ECAM ramène ici.
 const ECAM_URL = 'https://toto-240.github.io/mon-ecam/';
+// MultiLive : page en ligne (Twitch n'accepte d'être intégré que dans une page https), ouverte DANS Jarvis
+const MULTILIVE_URL = 'https://toto-240.github.io/mon-ecam/multilive/';
+function vueMultilive() {
+  if (natif) {
+    try { sessionStorage.setItem('jarvis_vers_ecam', String(Date.now())); } catch (e) {}   // pas de Face ID au retour
+    location.href = MULTILIVE_URL + '?jarvis=1';
+    return;
+  }
+  $('#vue').innerHTML = `<div class="carte"><p style="margin-top:0"><b>MultiLive</b> : plusieurs lives Twitch, YouTube ou Kick en même temps, en grille.</p>
+    <button class="btn plein" id="ml-ouvrir">📺 Ouvrir MultiLive</button></div>`;
+  $('#ml-ouvrir').onclick = () => window.open(MULTILIVE_URL, '_blank');
+}
 async function ouvrirEcam() {
   if (natif) {
     try { sessionStorage.setItem('jarvis_vers_ecam', String(Date.now())); } catch (e) {}
